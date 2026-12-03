@@ -20,6 +20,7 @@ const pwmDutyCycle = ref(0);
 const pwmStatFrequency = ref(null);
 const pwmStatDutyCycle = ref(null);
 const pwmStatFgFrequency = ref(null);
+const pwmStatFgDutyCycle = ref(null);
 
 let pollTimer = null;
 
@@ -83,6 +84,17 @@ async function updateStatus () {
       pwmStatFgFrequency.value = Math.round(1000000 / fgPeriod);
     } else {
       pwmStatFgFrequency.value = 'unknown';
+    }
+
+    try {
+      const fgDutyCycle = await mcm.getFgDutyCycle();
+      if (fgDutyCycle >= 0) {
+        pwmStatFgDutyCycle.value = ((fgDutyCycle * 100) / (1 << 10)).toFixed(1);
+      } else {
+        pwmStatFgDutyCycle.value = 'unknown';
+      }
+    } catch {
+      pwmStatFgDutyCycle.value = 'unknown';
     }
   } catch {
     /* silent polling error (optional) */
@@ -196,6 +208,13 @@ async function updateStatus () {
               </div>
               <div class="status-value">
                 {{ pwmStatFgFrequency ?? '--' }} Hz
+              </div>
+
+              <div class="status-label">
+                FG Duty
+              </div>
+              <div class="status-value">
+                {{ pwmStatFgDutyCycle ?? '--' }} %
               </div>
             </div>
 
