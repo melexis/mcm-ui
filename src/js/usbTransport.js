@@ -90,6 +90,12 @@ export function uint8ArrayToUint32 (bytes, littleEndian = true) {
   return view.getUint32(0, littleEndian);
 }
 
+/** Convert a Uint8Array into a signed 32-bit integer. */
+export function uint8ArrayToInt32 (bytes, littleEndian = true) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getInt32(0, littleEndian);
+}
+
 /** Convert a Uint8Array into a 16-bit integer. */
 export function uint8ArrayToUint16 (bytes, littleEndian = true) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

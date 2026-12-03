@@ -1,5 +1,5 @@
 import { McmGeneric } from './usbMcmGeneric';
-import { convertUint32ToUint8Array, MasterMode, mcmVendorRequest, uint8ArrayToUint32 } from './usbTransport';
+import { convertUint32ToUint8Array, MasterMode, mcmVendorRequest, uint8ArrayToInt32, uint8ArrayToUint32 } from './usbTransport';
 
 /** Vendor-specific request codes used for control transfers. */
 export const mcmVendorRequestPwm = {
@@ -8,6 +8,7 @@ export const mcmVendorRequestPwm = {
   DUTY_CYCLE: 0x02,
   FREQUENCY: 0x03,
   PERIOD: 0x04,
+  FG_DUTY_CYCLE: 0x05,
 };
 
 export class McmPwm extends McmGeneric {
@@ -46,6 +47,11 @@ export class McmPwm extends McmGeneric {
 
   async getFgPeriod () {
     const result = await this.transport.vendorControlTransferIn(mcmVendorRequest.PWM_COMM, mcmVendorRequestPwm.PERIOD, 4);
-    return uint8ArrayToUint32(result);
+    return uint8ArrayToInt32(result);
+  }
+
+  async getFgDutyCycle () {
+    const result = await this.transport.vendorControlTransferIn(mcmVendorRequest.PWM_COMM, mcmVendorRequestPwm.FG_DUTY_CYCLE, 4);
+    return uint8ArrayToInt32(result);
   }
 }
