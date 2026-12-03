@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 
 import { useUsbTransport } from '../../js/usbTransport';
 import { McmI2c } from '../../js/usbMcmI2c';
+import SlavePowerBar from '../../components/SlavePowerBar.vue';
 
 const transport = useUsbTransport();
 const mcm = new McmI2c(transport);
@@ -41,7 +42,6 @@ const addressValid = computed(() => {
 
 onMounted(async () => {
   try {
-    await mcm.enableSlavePower();
     await mcm.setup(400000);
   } catch (error) {
     console.log(error);
@@ -50,7 +50,6 @@ onMounted(async () => {
 
 onBeforeUnmount(async () => {
   await mcm.teardown();
-  await mcm.disableSlavePower();
 });
 
 function buildRegisterBytes (regHex, width) {
@@ -196,6 +195,8 @@ async function addressedRead () {
         </template>
       </h2>
     </div>
+
+    <SlavePowerBar :default-enabled="true" />
 
     <div
       v-if="!routeAddressHex"

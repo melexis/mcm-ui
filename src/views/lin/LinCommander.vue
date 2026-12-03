@@ -8,6 +8,7 @@ import { LinScript, frameTypeWakeUp, frameTypeS2M, frameTypeM2S } from '../../js
 
 import StatusMessage from '../../components/StatusMessage.vue';
 import AppLogger from '../../components/AppLogger.vue';
+import SlavePowerBar from '../../components/SlavePowerBar.vue';
 
 const logContent = ref([]);
 const linFile = ref(null);
@@ -152,6 +153,7 @@ function logError (message) {
     <div class="container">
       <br>
       <h1>LIN Commander</h1>
+      <SlavePowerBar />
       <form>
         <input
           id="linFile"

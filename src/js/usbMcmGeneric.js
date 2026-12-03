@@ -1,10 +1,19 @@
-import { mcmVendorRequest } from './usbTransport';
+import { mcmVendorRequest, uint8ArrayToInt32 } from './usbTransport';
 
 const MCM_CONFIG_HOSTNAME = 0x00;
 const MCM_CONFIG_WIFI_SSID = 0x01;
 const MCM_CONFIG_WIFI_PASS = 0x02;
 const MCM_CONFIG_WIFI_MAC = 0x03;
 const MCM_CONFIG_WIFI_IP_INFO = 0x04;
+
+/** Vendor-specific request codes used for slave power control. */
+export const mcmSlaveCtrlRequest = {
+  POWER_DOWN: 0x00,
+  POWER_UP: 0x01,
+  V_SUPPLY: 0x02,
+  V_BUS: 0x03,
+  C_BUS: 0x04,
+};
 
 function convertStringToBytes (string) {
   const strBytes = new TextEncoder().encode(string);
@@ -37,7 +46,7 @@ export class McmGeneric {
    * @returns {Promise<any>}
    */
   disableSlavePower () {
-    return this.transport.vendorControlTransferOut(mcmVendorRequest.SLAVE_CTRL, 0);
+    return this.transport.vendorControlTransferOut(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.POWER_DOWN);
   }
 
   /** Enable power to slave devices.
@@ -45,7 +54,7 @@ export class McmGeneric {
    * @returns {Promise<any>}
    */
   enableSlavePower () {
-    return this.transport.vendorControlTransferOut(mcmVendorRequest.SLAVE_CTRL, 1);
+    return this.transport.vendorControlTransferOut(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.POWER_UP);
   }
 
   /** Check if slave power is enabled.
@@ -53,8 +62,35 @@ export class McmGeneric {
    * @returns {Promise<boolean>}
    */
   async isSlavePowerEnabled () {
-    const response = await this.transport.vendorControlTransferIn(mcmVendorRequest.SLAVE_CTRL, 0, 255);
+    const response = await this.transport.vendorControlTransferIn(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.POWER_DOWN, 1);
     return response[0] === 1;
+  }
+
+  /** Read the supply voltage level [mV].
+   *
+   * @returns {Promise<number>}
+   */
+  async getSupplyVoltage () {
+    const response = await this.transport.vendorControlTransferIn(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.V_SUPPLY, 4);
+    return uint8ArrayToInt32(response);
+  }
+
+  /** Read the bus voltage level [mV].
+   *
+   * @returns {Promise<number>}
+   */
+  async getBusVoltage () {
+    const response = await this.transport.vendorControlTransferIn(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.V_BUS, 4);
+    return uint8ArrayToInt32(response);
+  }
+
+  /** Read the bus current level [mA].
+   *
+   * @returns {Promise<number>}
+   */
+  async getBusCurrent () {
+    const response = await this.transport.vendorControlTransferIn(mcmVendorRequest.SLAVE_CTRL, mcmSlaveCtrlRequest.C_BUS, 4);
+    return uint8ArrayToInt32(response);
   }
 
   setConfig (index, string) {
