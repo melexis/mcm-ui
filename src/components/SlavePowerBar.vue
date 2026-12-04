@@ -181,6 +181,15 @@ const currentMaxScale = computed(() => {
   return Math.ceil(maxI * 1.2 * 10) / 10;
 });
 
+const voltageMidScale = computed(() => {
+  const half = voltageMaxScale.value / 2;
+  return Number.isInteger(half) ? String(half) : half.toFixed(1);
+});
+
+const currentMidScale = computed(() => {
+  return (currentMaxScale.value / 2).toFixed(2);
+});
+
 function buildPolyline (key, maxVal) {
   const pts = history.value;
   if (pts.length === 0 || maxVal <= 0) {
@@ -316,6 +325,13 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
           >
             <line
               x1="0"
+              y1="4"
+              :x2="SVG_WIDTH"
+              y2="4"
+              class="grid-line"
+            />
+            <line
+              x1="0"
               :y1="SVG_HEIGHT / 2"
               :x2="SVG_WIDTH"
               :y2="SVG_HEIGHT / 2"
@@ -336,6 +352,21 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
               :points="vBusPoints"
               class="line-vbus"
             />
+            <text
+              x="4"
+              y="13"
+              class="y-scale-label"
+            >{{ voltageMaxScale }}V</text>
+            <text
+              x="4"
+              :y="SVG_HEIGHT / 2 - 3"
+              class="y-scale-label"
+            >{{ voltageMidScale }}V</text>
+            <text
+              x="4"
+              :y="SVG_HEIGHT - 4"
+              class="y-scale-label"
+            >0V</text>
           </svg>
           <div class="d-flex justify-content-between align-items-center chart-legend mt-1">
             <span><i class="legend-dot vbus-dot" /> Bus (V)</span>
@@ -356,6 +387,13 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
           >
             <line
               x1="0"
+              y1="4"
+              :x2="SVG_WIDTH"
+              y2="4"
+              class="grid-line"
+            />
+            <line
+              x1="0"
               :y1="SVG_HEIGHT / 2"
               :x2="SVG_WIDTH"
               :y2="SVG_HEIGHT / 2"
@@ -371,6 +409,21 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
               :points="iBusPoints"
               class="line-ibus"
             />
+            <text
+              x="4"
+              y="13"
+              class="y-scale-label"
+            >{{ currentMaxScale.toFixed(2) }}A</text>
+            <text
+              x="4"
+              :y="SVG_HEIGHT / 2 - 3"
+              class="y-scale-label"
+            >{{ currentMidScale }}A</text>
+            <text
+              x="4"
+              :y="SVG_HEIGHT - 4"
+              class="y-scale-label"
+            >0A</text>
           </svg>
           <div class="d-flex justify-content-between align-items-center chart-legend mt-1">
             <span><i class="legend-dot ibus-dot" /> Current (A)</span>
@@ -394,7 +447,7 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
   position: fixed;
   top: 80px;
   right: 0;
-  z-index: 1040;
+  z-index: 1015;
   width: auto;
   padding: 0;
   display: flex;
@@ -539,6 +592,19 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
   stroke: #e9ecef;
   stroke-width: 1;
   stroke-dasharray: 3 3;
+}
+
+.y-scale-label {
+  font-family: monospace;
+  font-size: 9px;
+  fill: #6c757d;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  user-select: none;
 }
 
 .line-vsup {
