@@ -6,6 +6,14 @@ import { McmGeneric } from '../js/usbMcmGeneric';
 const STORAGE_KEY = 'mcm_slave_power_drawer_open';
 const sharedIsOpen = ref(localStorage.getItem(STORAGE_KEY) === 'true');
 const sharedHistory = ref([]);
+const activeInstanceCount = ref(0);
+
+export function useSlavePowerDrawer () {
+  return {
+    isOpen: sharedIsOpen,
+    isActive: computed(() => activeInstanceCount.value > 0),
+  };
+}
 </script>
 
 <script setup>
@@ -48,6 +56,7 @@ const busy = ref(false);
 let pollTimer = null;
 
 onMounted(async () => {
+  activeInstanceCount.value += 1;
   try {
     if (props.defaultEnabled) {
       await mcm.enableSlavePower();
@@ -62,6 +71,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(async () => {
+  activeInstanceCount.value = Math.max(0, activeInstanceCount.value - 1);
   if (pollTimer !== null) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -289,7 +299,7 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
         <div class="metrics-grid mb-3">
           <div class="metric-box">
             <div class="metric-title">
-              Supply
+              Power In
             </div>
             <div class="metric-number text-secondary">
               {{ supplyVoltage ?? '--' }} <small>V</small>
@@ -297,7 +307,7 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
           </div>
           <div class="metric-box">
             <div class="metric-title">
-              Bus
+              Supply
             </div>
             <div class="metric-number text-primary">
               {{ busVoltage ?? '--' }} <small>V</small>
@@ -369,8 +379,8 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
             >0V</text>
           </svg>
           <div class="d-flex justify-content-between align-items-center chart-legend mt-1">
-            <span><i class="legend-dot vbus-dot" /> Bus (V)</span>
-            <span><i class="legend-dot vsup-dot" /> Supply (V)</span>
+            <span><i class="legend-dot vsup-dot" /> Power In (V)</span>
+            <span><i class="legend-dot vbus-dot" /> Supply (V)</span>
             <span class="text-muted">-60s → now</span>
           </div>
         </div>
