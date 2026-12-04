@@ -2,6 +2,7 @@
 import { ref, onBeforeUnmount, onMounted } from 'vue';
 
 import StatusMessage from '../../components/StatusMessage.vue';
+import SlavePowerBar from '../../components/SlavePowerBar.vue';
 
 import { useUsbTransport } from '../../js/usbTransport';
 import { McmPwm } from '../../js/usbMcmPwm';
@@ -26,7 +27,6 @@ let pollTimer = null;
 
 onMounted(async () => {
   try {
-    await mcm.enableSlavePower();
     await mcm.setup();
 
     await updateDutyCycle();
@@ -44,7 +44,6 @@ onMounted(async () => {
 onBeforeUnmount(async () => {
   clearInterval(pollTimer);
   await mcm.teardown();
-  await mcm.disableSlavePower();
 });
 
 async function updateDutyCycle () {
@@ -115,6 +114,8 @@ async function updateStatus () {
     <h1 class="mb-4">
       PWM Controller
     </h1>
+
+    <SlavePowerBar :default-enabled="true" />
 
     <div class="row g-4">
       <!-- ================= CONTROL CARD ================= -->

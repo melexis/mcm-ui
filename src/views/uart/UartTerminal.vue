@@ -5,6 +5,7 @@ import { useUsbTransport } from '../../js/usbTransport';
 import { McmUart, MCM_UART_RAW_DATA_BITS, MCM_UART_RAW_STOP_BITS, MCM_UART_RAW_PARITY } from '../../js/usbMcmUart';
 
 import ModalWindow from '../../components/ModalWindow.vue';
+import SlavePowerBar from '../../components/SlavePowerBar.vue';
 
 const logContent = ref([]);
 const txMessage = ref('');
@@ -123,6 +124,7 @@ function scrollToBottom () {
 <template>
   <div class="container">
     <br>
+    <SlavePowerBar />
     <div class="row">
       <h1>UART Terminal</h1>
       <div>
