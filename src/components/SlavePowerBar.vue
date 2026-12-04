@@ -254,13 +254,7 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
     <div class="drawer-panel shadow-lg">
       <div class="drawer-header d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-2">
-          <span class="fw-bold">Slave Power</span>
-          <span
-            class="badge"
-            :class="powerEnabled ? 'bg-success' : 'bg-secondary'"
-          >
-            {{ powerEnabled ? 'ON' : 'OFF' }}
-          </span>
+          <span class="fw-bold">VSUP Control</span>
         </div>
         <button
           type="button"
@@ -279,7 +273,7 @@ const iBusArea = computed(() => buildAreaPath('iBus', currentMaxScale.value));
           :disabled="busy || !transport.isSelected()"
           @click="togglePower"
         >
-          {{ powerEnabled ? 'Turn Power OFF' : 'Turn Power ON' }}
+          {{ powerEnabled ? 'Turn VSUP OFF' : 'Turn VSUP ON' }}
         </button>
 
         <!-- Live Metrics -->
