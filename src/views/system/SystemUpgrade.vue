@@ -1,49 +1,27 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 import axios from 'axios';
-import { gt } from 'semver';
 
 import ProgressBar from '../../components/ProgressBar.vue';
 import StatusMessage from '../../components/StatusMessage.vue';
 
 import { useUsbTransport } from '../../js/usbTransport';
+import { useFirmwareStatus } from '../../js/firmwareStatus';
 
 const transport = useUsbTransport();
+const {
+  currentVersion: firmwareVersion,
+  latestVersion: firmwareNewRev,
+  checked: firmwareRevRead,
+  upgradeAvailable,
+  firmwareBinaryUrl,
+} = useFirmwareStatus();
 const working = ref(false);
 const statusMsg = ref('');
 const statusMsgIsError = ref(false);
 const progbarProgress = ref(0);
 const progbarIsAnimated = ref(false);
-const firmwareRevRead = ref(false);
-const firmwareVersion = ref('');
-const upgradeAvailable = ref(false);
-const firmwareBaseNames = {
-  'Melexis Compact Master 81339': 'mcm-81339',
-  'Melexis Compact Master 81349': 'mcm-81349',
-  'Melexis Compact Master LIN': 'mcm-lin',
-};
-const firmwareLatestRev = {
-  'mcm-81339': 'v0.41.0',
-  'mcm-81349': 'v0.41.0',
-  'mcm-lin': 'v0.5.0',
-};
-let firmwareBaseName = '';
-const firmwareNewRev = ref('');
-
-onMounted(() => {
-  firmwareBaseName = firmwareBaseNames[transport.getProductName()];
-  firmwareNewRev.value = firmwareLatestRev[firmwareBaseName];
-  transport.getVersion()
-    .then((version) => {
-      firmwareVersion.value = version;
-      try {
-        upgradeAvailable.value = gt(firmwareNewRev.value, firmwareVersion.value);
-      } catch (error) {
-        upgradeAvailable.value = true;
-      }
-      firmwareRevRead.value = true;
-    });
-});
+const upgradeStarted = ref(false);
 
 function progressCallback (step, total) {
   progbarProgress.value = 100 * step / total;
@@ -51,13 +29,14 @@ function progressCallback (step, total) {
 
 function upgradeClicked () {
   working.value = true;
+  upgradeStarted.value = true;
   statusMsg.value = '';
   statusMsgIsError.value = false;
   progbarProgress.value = 0;
   progbarIsAnimated.value = true;
   statusMsg.value = 'Getting new binary...';
   return axios
-    .get(`${import.meta.env.BASE_URL}${firmwareBaseName}-${firmwareNewRev.value.replaceAll('.', '-')}.bin`,
+    .get(firmwareBinaryUrl(),
       {
         responseType: 'arraybuffer',
         headers: { 'Content-Type': 'application/octet-stream' }
@@ -93,38 +72,39 @@ function computedBusy () {
     <div class="container">
       <br>
       <h1>System Upgrade</h1>
-      <div v-if="!firmwareRevRead">
+      <div v-if="!firmwareRevRead && !upgradeStarted">
         <p>Checking for firmware updates...</p>
       </div>
-      <div v-if="firmwareRevRead">
-        <div v-if="upgradeAvailable">
-          <p>Press 'Upgrade' to upgrade the firmware from {{ firmwareVersion }} to {{ firmwareNewRev }}.</p>
-          <div class="form-group">
-            <button
-              class="btn btn-primary"
-              :disabled="computedBusy()"
-              @click="upgradeClicked"
-            >
-              Upgrade
-            </button>
-          </div>
-          <br>
-          <div class="container">
-            <ProgressBar
-              maximum="100"
-              :value="progbarProgress"
-              precision="0"
-              :is-animated="progbarIsAnimated"
-            />
-            <StatusMessage
-              :is-error="statusMsgIsError"
-              :message="statusMsg"
-            />
-          </div>
+      <div v-if="firmwareRevRead && upgradeAvailable">
+        <p>Press 'Upgrade' to upgrade the firmware from {{ firmwareVersion }} to {{ firmwareNewRev }}.</p>
+        <div class="form-group">
+          <button
+            class="btn btn-primary"
+            :disabled="computedBusy()"
+            @click="upgradeClicked"
+          >
+            Upgrade
+          </button>
         </div>
-        <div v-if="!upgradeAvailable">
-          <p>Your MCM is running the most recent firmware.</p>
-        </div>
+        <br>
+      </div>
+      <div
+        v-if="upgradeStarted || (firmwareRevRead && upgradeAvailable)"
+        class="container"
+      >
+        <ProgressBar
+          maximum="100"
+          :value="progbarProgress"
+          precision="0"
+          :is-animated="progbarIsAnimated"
+        />
+        <StatusMessage
+          :is-error="statusMsgIsError"
+          :message="statusMsg"
+        />
+      </div>
+      <div v-if="firmwareRevRead && !upgradeAvailable && !upgradeStarted">
+        <p>Your MCM is running the most recent firmware.</p>
       </div>
     </div>
   </div>

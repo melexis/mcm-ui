@@ -149,6 +149,7 @@ export class UsbTransport {
       bulkReceiverAbort: null
     });
 
+    this._connecting = null;
     this._onDisconnect = this._onDisconnect.bind(this);
     navigator.usb.addEventListener('disconnect', this._onDisconnect);
   }
@@ -229,7 +230,16 @@ export class UsbTransport {
     if (this.isConnected()) {
       return;
     }
+    // concurrent callers share one open() attempt; a second open() would fail
+    if (!this._connecting) {
+      this._connecting = this._doConnect().finally(() => {
+        this._connecting = null;
+      });
+    }
+    return this._connecting;
+  }
 
+  async _doConnect () {
     await this.state._device.open();
 
     if (this.state._device.configuration === null) {

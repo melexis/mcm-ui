@@ -1,5 +1,6 @@
 <script setup>
 import NavBar from './components/NavBar.vue';
+import FirmwareBanner from './components/FirmwareBanner.vue';
 import PageFooter from './components/PageFooter.vue';
 import { useSlavePowerDrawer } from './components/SlavePowerBar.vue';
 
@@ -17,6 +18,7 @@ const { isOpen: isPowerDrawerOpen, isActive: isPowerDrawerActive } = useSlavePow
       }"
     >
       <div class="container">
+        <FirmwareBanner />
         <router-view />
       </div>
     </div>
