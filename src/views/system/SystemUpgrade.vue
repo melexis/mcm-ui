@@ -25,7 +25,7 @@ const firmwareBaseNames = {
 const firmwareLatestRev = {
   'mcm-81339': 'v0.41.0',
   'mcm-81349': 'v0.41.0',
-  'mcm-lin': 'v0.5.0',
+  'mcm-lin': 'v0.7.0',
 };
 let firmwareBaseName = '';
 const firmwareNewRev = ref('');

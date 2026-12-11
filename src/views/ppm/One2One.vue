@@ -9,67 +9,71 @@ import { useUsbTransport } from '../../js/usbTransport';
 import { McmLin } from '../../js/usbMcmLin';
 
 const products = ref([
-  { projId: 4611, fullName: 'MLX81113Kxx-BAB-000', NvramVerif: false, flashCsProg: false },
-  { projId: 6145, fullName: 'MLX81118KLW-AAA-x00', NvramVerif: false, flashCsProg: false },
-  { projId: 6146, fullName: 'MLX81118KLW-AAB-200-RE', NvramVerif: true, flashCsProg: true },
-  { projId: 6401, fullName: 'MLX81119KLW-AAA-000', NvramVerif: true, flashCsProg: true },
-  { projId: 5633, fullName: 'MLX81160-xLW-AMx-001', NvramVerif: false, flashCsProg: false },
-  { projId: 1300, fullName: 'MLX81330-xDC-BMx-002', NvramVerif: false, flashCsProg: false },
-  { projId: 1301, fullName: 'MLX81330-xLW-BMx-102', NvramVerif: false, flashCsProg: false },
-  { projId: 1302, fullName: 'MLX81330-xDC-BMx-102', NvramVerif: false, flashCsProg: false },
-  { projId: 1303, fullName: 'MLX81330-xDC-BMx-202', NvramVerif: false, flashCsProg: false },
-  { projId: 1304, fullName: 'MLX81330-xDC-BMx-302', NvramVerif: false, flashCsProg: false },
-  { projId: 1305, fullName: 'MLX81330-xDC-BMx-402', NvramVerif: false, flashCsProg: false },
-  { projId: 1807, fullName: 'MLX81332-xLW-BMx-202', NvramVerif: false, flashCsProg: false },
-  { projId: 1808, fullName: 'MLX81332-xDC-BMx-002', NvramVerif: false, flashCsProg: false },
-  { projId: 1809, fullName: 'MLX81332-xDC-BMx-102', NvramVerif: false, flashCsProg: false },
-  { projId: 1810, fullName: 'MLX81332-xDC-BMx-202', NvramVerif: false, flashCsProg: false },
-  { projId: 1811, fullName: 'MLX81332-xDC-BMx-302', NvramVerif: false, flashCsProg: false },
-  { projId: 2305, fullName: 'MLX81334-xLW-AMx-001', NvramVerif: false, flashCsProg: false },
-  { projId: 9477, fullName: 'MLX81339-xDC-BMx-202', NvramVerif: true, flashCsProg: false },
-  { projId: 9478, fullName: 'MLX81339-xLW-BMx-202', NvramVerif: true, flashCsProg: false },
-  { projId: 9479, fullName: 'MLX81339-KDC-BMX-202', NvramVerif: true, flashCsProg: false },
-  { projId: 9480, fullName: 'MLX81339-KLW-BMX-202', NvramVerif: true, flashCsProg: false },
-  { projId: 2565, fullName: 'MLX81340-xLW-BMx-003', NvramVerif: false, flashCsProg: false },
-  { projId: 2566, fullName: 'MLX81340-xLW-BMx-103', NvramVerif: false, flashCsProg: false },
-  { projId: 3075, fullName: 'MLX81344-xLW-BMx-003', NvramVerif: false, flashCsProg: false },
-  { projId: 3076, fullName: 'MLX81344-xLW-BMx-103', NvramVerif: false, flashCsProg: false },
-  { projId: 3589, fullName: 'MLX81346-xLW-BMx-003', NvramVerif: false, flashCsProg: false },
-  { projId: 3590, fullName: 'MLX81346-xPF-BMx-003', NvramVerif: false, flashCsProg: false },
-  { projId: 18689, fullName: 'MLX81349-xLW-AMx-000', NvramVerif: true, flashCsProg: false },
-  { projId: 9729, fullName: 'MLX81350-xDC-AMx-001', NvramVerif: true, flashCsProg: false },
-  { projId: 9730, fullName: 'MLX81350-xDC-AMx-101', NvramVerif: true, flashCsProg: false },
-  { projId: 9731, fullName: 'MLX81350-xDC-AMx-201', NvramVerif: true, flashCsProg: false },
-  { projId: 9732, fullName: 'MLX81350-xLW-AMx-101', NvramVerif: true, flashCsProg: false },
-  { projId: 9733, fullName: 'MLX81350-xLW-AMx-900', NvramVerif: true, flashCsProg: false },
-  { projId: 9734, fullName: 'MLX81350-xDC-BMx-002', NvramVerif: true, flashCsProg: false },
-  { projId: 9735, fullName: 'MLX81350-xDC-BMx-102', NvramVerif: true, flashCsProg: false },
-  { projId: 9736, fullName: 'MLX81350-xDC-BMx-202', NvramVerif: true, flashCsProg: false },
-  { projId: 9737, fullName: 'MLX81350-xLW-BMx-102', NvramVerif: true, flashCsProg: false },
-  { projId: 9738, fullName: 'MLX81350-xLW-BMx-902', NvramVerif: true, flashCsProg: false },
-  { projId: 9985, fullName: 'MLX81352-xDC-AMx-000', NvramVerif: true, flashCsProg: false },
-  { projId: 9986, fullName: 'MLX81352-xDC-AMx-100', NvramVerif: true, flashCsProg: false },
-  { projId: 9987, fullName: 'MLX81352-xDC-AMx-200', NvramVerif: true, flashCsProg: false },
-  { projId: 9988, fullName: 'MLX81352-xLW-AMx-200', NvramVerif: true, flashCsProg: false },
-  { projId: 10241, fullName: 'MLX81354-xDC-AMx-000', NvramVerif: true, flashCsProg: false },
-  { projId: 10242, fullName: 'MLX81354-xDC-AMx-100', NvramVerif: true, flashCsProg: false },
-  { projId: 10243, fullName: 'MLX81354-xDC-AMx-200', NvramVerif: true, flashCsProg: false },
-  { projId: 10244, fullName: 'MLX81354-xLW-AMx-200', NvramVerif: true, flashCsProg: false },
-  { projId: 28161, fullName: 'MLX90332C', NvramVerif: true, flashCsProg: true },
-  { projId: 3329, fullName: 'MLX91230-xDC-AAx-xxx', NvramVerif: false, flashCsProg: false },
-  { projId: 3330, fullName: 'MLX91230-xDC-BAx-xxx', NvramVerif: true, flashCsProg: false },
-  { projId: 3331, fullName: 'MLX9123x-KDC-BBA-000', NvramVerif: true, flashCsProg: true },
-  { projId: 3332, fullName: 'MLX91230KDC-BBA-100', NvramVerif: true, flashCsProg: true },
-  { projId: 3333, fullName: 'MLX91230KDC-BBC-000', NvramVerif: true, flashCsProg: true },
-  { projId: 3334, fullName: 'MLX91230KDC-BBC-100', NvramVerif: true, flashCsProg: true },
-  { projId: 3335, fullName: 'MLX91231KDC-BBC-000', NvramVerif: true, flashCsProg: true },
-  { projId: 3336, fullName: 'MLX91230KDC-BBC-200', NvramVerif: true, flashCsProg: true },
-  { projId: 3337, fullName: 'MLX91231KGO-BBC-000', NvramVerif: true, flashCsProg: true },
+  { projId: 4611, fullName: 'MLX81113Kxx-BAB-000', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 6147, fullName: 'MLX81118KLW-BBA-000-RE', NvramVerif: true, flashCsProg: false, seedKey: true },
+  { projId: 6145, fullName: 'MLX81118KLW-AAA-x00', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 6146, fullName: 'MLX81118KLW-AAB-200-RE', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 6401, fullName: 'MLX81119KLW-AAA-000', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 8449, fullName: 'MLX81126KLW-AAA-000', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 5633, fullName: 'MLX81160-xLW-AMx-001', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1300, fullName: 'MLX81330-xDC-BMx-002', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1301, fullName: 'MLX81330-xLW-BMx-102', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1302, fullName: 'MLX81330-xDC-BMx-102', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1303, fullName: 'MLX81330-xDC-BMx-202', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1304, fullName: 'MLX81330-xDC-BMx-302', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1305, fullName: 'MLX81330-xDC-BMx-402', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1807, fullName: 'MLX81332-xLW-BMx-202', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1808, fullName: 'MLX81332-xDC-BMx-002', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1809, fullName: 'MLX81332-xDC-BMx-102', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1810, fullName: 'MLX81332-xDC-BMx-202', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 1811, fullName: 'MLX81332-xDC-BMx-302', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 2305, fullName: 'MLX81334-xLW-AMx-001', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 9477, fullName: 'MLX81339-xDC-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9478, fullName: 'MLX81339-xLW-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9479, fullName: 'MLX81339-KDC-BMX-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9480, fullName: 'MLX81339-KLW-BMX-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 2565, fullName: 'MLX81340-xLW-BMx-003', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 2566, fullName: 'MLX81340-xLW-BMx-103', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 3075, fullName: 'MLX81344-xLW-BMx-003', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 3076, fullName: 'MLX81344-xLW-BMx-103', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 3589, fullName: 'MLX81346-xLW-BMx-003', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 3590, fullName: 'MLX81346-xPF-BMx-003', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 18689, fullName: 'MLX81349-xLW-AMx-000', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 18690, fullName: 'MLX81349-xLW-BMx-000', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9729, fullName: 'MLX81350-xDC-AMx-001', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9730, fullName: 'MLX81350-xDC-AMx-101', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9731, fullName: 'MLX81350-xDC-AMx-201', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9732, fullName: 'MLX81350-xLW-AMx-101', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9733, fullName: 'MLX81350-xLW-AMx-900', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9734, fullName: 'MLX81350-xDC-BMx-002', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9735, fullName: 'MLX81350-xDC-BMx-102', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9736, fullName: 'MLX81350-xDC-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9737, fullName: 'MLX81350-xLW-BMx-102', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9738, fullName: 'MLX81350-xLW-BMx-902', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9985, fullName: 'MLX81352-xDC-BMx-002', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9986, fullName: 'MLX81352-xDC-BMx-102', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9987, fullName: 'MLX81352-xDC-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 9988, fullName: 'MLX81352-xLW-BMx-200', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 10241, fullName: 'MLX81354-xDC-BMx-002', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 10242, fullName: 'MLX81354-xDC-BMx-102', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 10243, fullName: 'MLX81354-xDC-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 10244, fullName: 'MLX81354-xLW-BMx-202', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 28161, fullName: 'MLX90332C', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3329, fullName: 'MLX91230-xDC-AAx-xxx', NvramVerif: false, flashCsProg: false, seedKey: false },
+  { projId: 3330, fullName: 'MLX91230-xDC-BAx-xxx', NvramVerif: true, flashCsProg: false, seedKey: false },
+  { projId: 3331, fullName: 'MLX9123x-KDC-BBA-000', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3332, fullName: 'MLX91230KDC-BBA-100', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3333, fullName: 'MLX91230KDC-BBC-000', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3334, fullName: 'MLX91230KDC-BBC-100', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3335, fullName: 'MLX91231KDC-BBC-000', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3336, fullName: 'MLX91230KDC-BBC-200', NvramVerif: true, flashCsProg: true, seedKey: false },
+  { projId: 3337, fullName: 'MLX91231KGO-BBC-000', NvramVerif: true, flashCsProg: true, seedKey: false },
 ]);
 const manualPower = ref(false);
 const enableBroadcast = ref(false);
 const selProduct = ref(null);
 const bitRate = ref(300000);
+const flashKey = ref('');
 const flashFile = ref(null);
 const flashCsFile = ref(null);
 const nvramFile = ref(null);
@@ -78,8 +82,40 @@ const isErrorMsg = ref(false);
 const progbarProgress = ref(0);
 const progbarIsAnimated = ref(false);
 
+const flashKeys = [0, 0, 0, 0];
+const flashKeyError = ref(false);
+
 const transport = useUsbTransport();
 const mcm = new McmLin(transport);
+
+function onFlashKeyChange () {
+  flashKeys[0] = 0;
+  flashKeys[1] = 0;
+  flashKeys[2] = 0;
+  flashKeys[3] = 0;
+  errorMsg.value = '';
+  isErrorMsg.value = false;
+  flashKeyError.value = false;
+  if (flashKey.value !== '') {
+    if (flashKey.value.match(/^[0-9A-Fa-f]{4}(:[0-9A-Fa-f]{4}){7}$/)) {
+      const splitKeys = flashKey.value.split(':');
+      flashKeys[0] = Number(`0x${splitKeys[1]}${splitKeys[0]}`);
+      flashKeys[1] = Number(`0x${splitKeys[3]}${splitKeys[2]}`);
+      flashKeys[2] = Number(`0x${splitKeys[5]}${splitKeys[4]}`);
+      flashKeys[3] = Number(`0x${splitKeys[7]}${splitKeys[6]}`);
+    } else if (flashKey.value.match(/^[0-9A-Fa-f]{8}(:[0-9A-Fa-f]{8}){3}$/)) {
+      const splitKeys = flashKey.value.split(':');
+      flashKeys[0] = Number(`0x${splitKeys[0]}`);
+      flashKeys[1] = Number(`0x${splitKeys[1]}`);
+      flashKeys[2] = Number(`0x${splitKeys[2]}`);
+      flashKeys[3] = Number(`0x${splitKeys[3]}`);
+    } else {
+      errorMsg.value = 'Flash protection key is invalid';
+      isErrorMsg.value = true;
+      flashKeyError.value = true;
+    }
+  }
+}
 
 function setErrorMessage (msg, isError = true) {
   errorMsg.value = msg;
@@ -164,26 +200,32 @@ function doAction (operation, memory, file) {
         memory,
         manualPower.value,
         bitRate.value,
-        enableBroadcast.value ? selProduct.value.projId : '');
+        enableBroadcast.value ? selProduct.value.projId : '',
+        flashKeys);
     });
 }
 
 function computedFlashEnabled () {
-  return (flashFile.value !== null) && ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return (flashFile.value !== null) && !flashKeyError.value && ((progbarProgress.value === 0) || (progbarProgress.value === 100));
 }
 
 function computedFlashCsEnabled () {
-  return !enableBroadcast.value || (selProduct.value != null && selProduct.value.flashCsProg);
+  return (!enableBroadcast.value || (selProduct.value != null && selProduct.value.flashCsProg)) && !flashKeyError.value;
 }
 
 function computedNvramEnabled () {
-  return (nvramFile.value !== null) &&
+  return (nvramFile.value !== null) && !flashKeyError.value &&
          ((progbarProgress.value === 0) || (progbarProgress.value === 100));
 }
 
 function computedNvramVerificationEnabled () {
-  return (nvramFile.value !== null) &&
+  return (nvramFile.value !== null) && !flashKeyError.value &&
          (!enableBroadcast.value || (selProduct.value != null && selProduct.value.NvramVerif)) &&
+         ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+}
+
+function computedFlashKeyEnabled () {
+  return (!enableBroadcast.value || (selProduct.value != null && selProduct.value.seedKey)) &&
          ((progbarProgress.value === 0) || (progbarProgress.value === 100));
 }
 </script>
@@ -295,6 +337,21 @@ function computedNvramVerificationEnabled () {
                 25 kbps
               </option>
             </select>
+          </div>
+          <div
+            v-if="computedFlashKeyEnabled()"
+            id="flashkey"
+          >
+            <label for="textFlashKey">Flash protection key</label>
+            <input
+              id="textFlashKey"
+              v-model="flashKey"
+              class="form-control"
+              :style="flashKeyError?'color:red':''"
+              type="text"
+              title="Flash protection key for supporting products only.&#10;Write as 'HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH' or 'HHHHHHHH:HHHHHHHH:HHHHHHHH:HHHHHHHH'.&#10;Leave empty to use chip default value."
+              @change="onFlashKeyChange"
+            >
           </div>
         </form>
       </div>
