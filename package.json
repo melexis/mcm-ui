@@ -25,7 +25,6 @@
     "git-describe": "^4.1.1",
     "maska": "^3.1.1",
     "semver": "^7.7.1",
-    "usemodal-vue3": "^0.3.7",
     "vue": "^3.5.13",
     "vue-axios": "^3.5.2",
     "vue-router": "^4.5.0"

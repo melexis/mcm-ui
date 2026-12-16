@@ -87,6 +87,9 @@ export const LinScript = function () {
 
   function parseScript (scriptstring) {
     const script = scriptstring.split(':');
+    if (script.length < 2) {
+      return;
+    }
     const frameConfigs = script[1].split(';');
     const frames = [];
     for (let i = 0; i < frameConfigs.length; i++) {
