@@ -205,28 +205,38 @@ function doAction (operation, memory, file) {
     });
 }
 
+function computedIdle () {
+  return (progbarProgress.value === 0) || (progbarProgress.value === 100);
+}
+
 function computedFlashEnabled () {
-  return (flashFile.value !== null) && !flashKeyError.value && ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return (flashFile.value !== null) && !flashKeyError.value && computedIdle();
+}
+
+function computedFlashCsVisible () {
+  return !enableBroadcast.value || (selProduct.value != null && selProduct.value.flashCsProg);
 }
 
 function computedFlashCsEnabled () {
-  return (!enableBroadcast.value || (selProduct.value != null && selProduct.value.flashCsProg)) && !flashKeyError.value;
+  return (flashCsFile.value !== null) && !flashKeyError.value && computedIdle();
 }
 
 function computedNvramEnabled () {
-  return (nvramFile.value !== null) && !flashKeyError.value &&
-         ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return (nvramFile.value !== null) && !flashKeyError.value && computedIdle();
 }
 
 function computedNvramVerificationEnabled () {
   return (nvramFile.value !== null) && !flashKeyError.value &&
          (!enableBroadcast.value || (selProduct.value != null && selProduct.value.NvramVerif)) &&
-         ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+         computedIdle();
+}
+
+function computedFlashKeyVisible () {
+  return !enableBroadcast.value || (selProduct.value != null && selProduct.value.seedKey);
 }
 
 function computedFlashKeyEnabled () {
-  return (!enableBroadcast.value || (selProduct.value != null && selProduct.value.seedKey)) &&
-         ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return computedIdle();
 }
 </script>
 
@@ -249,6 +259,7 @@ function computedFlashKeyEnabled () {
               v-model="manualPower"
               class="form-check-input"
               type="checkbox"
+              :disabled="!computedIdle()"
             >
             <label
               class="form-check-label"
@@ -266,6 +277,7 @@ function computedFlashKeyEnabled () {
               v-model="enableBroadcast"
               class="form-check-input"
               type="checkbox"
+              :disabled="!computedIdle()"
             >
             <label
               class="form-check-label"
@@ -283,6 +295,7 @@ function computedFlashKeyEnabled () {
               id="selectproduct"
               v-model="selProduct"
               class="form-select"
+              :disabled="!computedIdle()"
             >
               <option
                 disabled
@@ -305,6 +318,7 @@ function computedFlashKeyEnabled () {
               id="selectbitrate"
               v-model.number="bitRate"
               class="form-select"
+              :disabled="!computedIdle()"
             >
               <option
                 selected
@@ -339,7 +353,7 @@ function computedFlashKeyEnabled () {
             </select>
           </div>
           <div
-            v-if="computedFlashKeyEnabled()"
+            v-if="computedFlashKeyVisible()"
             id="flashkey"
           >
             <label for="textFlashKey">Flash protection key</label>
@@ -350,6 +364,7 @@ function computedFlashKeyEnabled () {
               :style="flashKeyError?'color:red':''"
               type="text"
               title="Flash protection key for supporting products only.&#10;Write as 'HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH' or 'HHHHHHHH:HHHHHHHH:HHHHHHHH:HHHHHHHH'.&#10;Leave empty to use chip default value."
+              :disabled="!computedFlashKeyEnabled()"
               @change="onFlashKeyChange"
             >
           </div>
@@ -362,6 +377,7 @@ function computedFlashKeyEnabled () {
             type="file"
             class="mlx-file"
             accept=".hex"
+            :disabled="!computedIdle()"
             @change="onFlashFileChange"
           >
           <br><br>
@@ -381,8 +397,8 @@ function computedFlashKeyEnabled () {
           </button>
         </div>
         <div
+          v-if="computedFlashCsVisible()"
           id="flash_cs"
-          v-if="computedFlashCsEnabled()"
         >
           <br>
           <h2>Flash CS</h2>
@@ -390,19 +406,20 @@ function computedFlashKeyEnabled () {
             type="file"
             class="mlx-file"
             accept=".hex"
+            :disabled="!computedIdle()"
             @change="onFlashCsFileChange"
           >
           <br><br>
           <button
             class="btn btn-primary"
-            :disabled="!flashCsFile"
+            :disabled="!computedFlashCsEnabled()"
             @click="program('Program', 'Flash_CS')"
           >
             Program
           </button>
           <button
             class="btn btn-primary"
-            :disabled="!flashCsFile"
+            :disabled="!computedFlashCsEnabled()"
             @click="program('Verify', 'Flash_CS')"
           >
             Verify
@@ -415,6 +432,7 @@ function computedFlashKeyEnabled () {
             type="file"
             class="mlx-file"
             accept=".hex"
+            :disabled="!computedIdle()"
             @change="onNvramFileChange"
           >
           <br><br>

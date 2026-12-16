@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 
 import { useRouter } from 'vue-router';
 import { useUsbTransport } from '../../js/usbTransport';
@@ -21,8 +21,13 @@ const timer = setInterval(function () {
     wait.value = '.';
   }
 }, 250);
+
 onMounted(function () {
   transport.restart();
+});
+
+onBeforeUnmount(function () {
+  clearInterval(timer);
 });
 </script>
 

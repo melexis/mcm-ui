@@ -26,6 +26,7 @@ const transport = useUsbTransport();
 const mcm = new McmLin(transport);
 
 onBeforeUnmount(() => {
+  stopSchedule();
   mcm.teardown();
 });
 
@@ -39,6 +40,9 @@ function onFileChange (e) {
 }
 
 function onLoadFile () {
+  if (!linFile.value) {
+    return;
+  }
   statusMsg.value = '';
   statusMsgIsError.value = false;
   fileStatus.value = '';
@@ -58,7 +62,12 @@ function onLoadFile () {
 async function handleSequence (seqNr, frameNr = 0) {
   if (mcm.transport.mode !== MasterMode.LIN) {
     logInfo('Connecting...');
-    await mcm.setup();
+    try {
+      await mcm.setup();
+    } catch (error) {
+      logError(error.message ?? String(error));
+      return;
+    }
   }
 
   const script = linScript.getScriptEntry(seqNr);
@@ -111,7 +120,8 @@ async function stepSchedule () {
     if (schedulePosition >= linScript.getScriptLength()) {
       schedulePosition = 0;
     }
-    await new Promise(resolve => setTimeout(resolve, parseInt(delayTime.value)));
+    const delayMs = Math.max(10, parseInt(delayTime.value, 10) || 50);
+    await new Promise(resolve => setTimeout(resolve, delayMs));
   }
 }
 
@@ -164,6 +174,7 @@ function logError (message) {
         <button
           type="button"
           class="btn btn-primary"
+          :disabled="!linFile"
           @click="onLoadFile()"
         >
           Load LIN file

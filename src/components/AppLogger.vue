@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 
 const props = defineProps({
-  content: { type: Array, default: new Array([]) },
+  content: { type: Array, default: () => [] },
   height: { type: String, default: '30em' }
 });
 const emit = defineEmits(['clear']);
@@ -33,7 +33,7 @@ function computedMessage (log) {
   <p>
     <b>Logging</b><span style="float:right;"><a
       href="#"
-      @click="emit('clear')"
+      @click.prevent="emit('clear')"
     >clear</a></span>
   </p>
   <div
@@ -42,8 +42,8 @@ function computedMessage (log) {
     :style="{ 'height': props.height }"
   >
     <template
-      v-for="log in props.content"
-      :key="log.time"
+      v-for="(log, index) in props.content"
+      :key="index"
     >
       <span
         :class="{ 'log-error-text': log.level==='error', 'log-warning-text': log.level==='warning' }"
