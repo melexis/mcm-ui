@@ -120,12 +120,16 @@ function doAction (operation, memory, file) {
     });
 }
 
+function computedIdle () {
+  return (progbarProgress.value === 0) || (progbarProgress.value === 100);
+}
+
 function computedFlashEnabled () {
-  return (flashFile.value !== null) && !flashKeyError.value && ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return (flashFile.value !== null) && !flashKeyError.value && computedIdle();
 }
 
 function computedNvramEnabled () {
-  return (nvramFile.value !== null) && !flashKeyError.value && ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+  return (nvramFile.value !== null) && !flashKeyError.value && computedIdle();
 }
 </script>
 
@@ -148,6 +152,7 @@ function computedNvramEnabled () {
               v-model="manualPower"
               class="form-check-input"
               type="checkbox"
+              :disabled="!computedIdle()"
             >
             <label
               class="form-check-label"
@@ -165,6 +170,7 @@ function computedNvramEnabled () {
               v-model="enableFullDuplex"
               class="form-check-input"
               type="checkbox"
+              :disabled="!computedIdle()"
             >
             <label
               class="form-check-label"
@@ -182,6 +188,7 @@ function computedNvramEnabled () {
               id="selecttxpin"
               v-model="selTxPin"
               class="form-select"
+              :disabled="!computedIdle()"
             >
               <option
                 disabled
@@ -221,6 +228,7 @@ function computedNvramEnabled () {
               id="selectbitrate"
               v-model.number="bitRate"
               class="form-select"
+              :disabled="!computedIdle()"
             >
               <option value="460800">
                 460.8 kbps
@@ -259,6 +267,7 @@ function computedNvramEnabled () {
               type="text"
               data-maska="HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH:HHHH"
               data-maska-tokens="H:[0-9a-fA-F]"
+              :disabled="!computedIdle()"
               @change="onFlashKeyChange"
             >
           </div>
@@ -271,6 +280,7 @@ function computedNvramEnabled () {
             type="file"
             class="mlx-file"
             accept=".hex"
+            :disabled="!computedIdle()"
             @change="onFlashFileChange"
           >
           <br><br>
@@ -296,6 +306,7 @@ function computedNvramEnabled () {
             type="file"
             class="mlx-file"
             accept=".hex"
+            :disabled="!computedIdle()"
             @change="onNvramFileChange"
           >
           <br><br>

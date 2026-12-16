@@ -150,7 +150,7 @@ function disconnect () {
             >
               PPM
             </a>
-            <div class="dropdown-menu">
+            <ul class="dropdown-menu">
               <li>
                 <router-link
                   class="dropdown-item"
@@ -159,7 +159,7 @@ function disconnect () {
                   one2one programmer
                 </router-link>
               </li>
-            </div>
+            </ul>
           </li>
           <li
             v-if="computedHasPwm()"
@@ -219,20 +219,15 @@ function disconnect () {
           </li>
           <li class="nav-item dropdown active">
             <a
-              id="navbarDropdown0"
               class="nav-link dropdown-toggle"
               href="#"
               role="button"
               data-bs-toggle="dropdown"
-              aria-haspopup="true"
               aria-expanded="false"
             >
               System
             </a>
-            <div
-              class="dropdown-menu"
-              aria-labelledby="navbarDropdown"
-            >
+            <ul class="dropdown-menu">
               <li>
                 <router-link
                   class="dropdown-item"
@@ -267,13 +262,13 @@ function disconnect () {
                   reboot
                 </router-link>
               </li>
-            </div>
+            </ul>
           </li>
           <a
             class="nav-link"
             href="#"
             role="button"
-            @click="disconnect()"
+            @click.prevent="disconnect()"
           >
             Disconnect
           </a>

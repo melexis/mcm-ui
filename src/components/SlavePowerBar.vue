@@ -54,6 +54,7 @@ const busCurrent = ref(null);
 const busy = ref(false);
 
 let pollTimer = null;
+let polling = false;
 
 onMounted(async () => {
   activeInstanceCount.value += 1;
@@ -111,66 +112,71 @@ function clearHistory () {
 }
 
 async function updatePowerStatus () {
-  if (busy.value || !transport.isSelected()) {
+  if (busy.value || polling || !transport.isSelected()) {
     return;
   }
+  polling = true;
 
   try {
-    powerEnabled.value = await mcm.isSlavePowerEnabled();
-  } catch {
-    return;
-  }
+    try {
+      powerEnabled.value = await mcm.isSlavePowerEnabled();
+    } catch {
+      return;
+    }
 
-  let vSupVal = null;
-  let vBusVal = null;
-  let iBusVal = null;
+    let vSupVal = null;
+    let vBusVal = null;
+    let iBusVal = null;
 
-  try {
-    const vSup = await mcm.getSupplyVoltage();
-    if (vSup >= 0) {
-      vSupVal = vSup / 1000;
-      supplyVoltage.value = vSupVal.toFixed(2);
-    } else {
+    try {
+      const vSup = await mcm.getSupplyVoltage();
+      if (vSup >= 0) {
+        vSupVal = vSup / 1000;
+        supplyVoltage.value = vSupVal.toFixed(2);
+      } else {
+        supplyVoltage.value = null;
+      }
+    } catch {
       supplyVoltage.value = null;
     }
-  } catch {
-    supplyVoltage.value = null;
-  }
 
-  try {
-    const vBus = await mcm.getBusVoltage();
-    if (vBus >= 0) {
-      vBusVal = vBus / 1000;
-      busVoltage.value = vBusVal.toFixed(2);
-    } else {
+    try {
+      const vBus = await mcm.getBusVoltage();
+      if (vBus >= 0) {
+        vBusVal = vBus / 1000;
+        busVoltage.value = vBusVal.toFixed(2);
+      } else {
+        busVoltage.value = null;
+      }
+    } catch {
       busVoltage.value = null;
     }
-  } catch {
-    busVoltage.value = null;
-  }
 
-  try {
-    const iBus = await mcm.getBusCurrent();
-    if (iBus >= 0) {
-      iBusVal = iBus / 1000;
-      busCurrent.value = iBusVal.toFixed(2);
-    } else {
+    try {
+      const iBus = await mcm.getBusCurrent();
+      if (iBus >= 0) {
+        iBusVal = iBus / 1000;
+        busCurrent.value = iBusVal.toFixed(2);
+      } else {
+        busCurrent.value = null;
+      }
+    } catch {
       busCurrent.value = null;
     }
-  } catch {
-    busCurrent.value = null;
-  }
 
-  const now = Date.now();
-  const cutoff = now - HISTORY_SECONDS * 1000;
-  history.value.push({
-    t: now,
-    vSup: vSupVal ?? 0,
-    vBus: vBusVal ?? 0,
-    iBus: iBusVal ?? 0,
-  });
-  while (history.value.length > 0 && history.value[0].t < cutoff) {
-    history.value.shift();
+    const now = Date.now();
+    const cutoff = now - HISTORY_SECONDS * 1000;
+    history.value.push({
+      t: now,
+      vSup: vSupVal ?? 0,
+      vBus: vBusVal ?? 0,
+      iBus: iBusVal ?? 0,
+    });
+    while (history.value.length > 0 && history.value[0].t < cutoff) {
+      history.value.shift();
+    }
+  } finally {
+    polling = false;
   }
 }
 

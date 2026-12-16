@@ -32,9 +32,14 @@ export class McmLin extends McmGeneric {
    * @param {boolean} manualPower - Whether manual power is applied.
    * @param {number} bitRate - LIN bus bitrate.
    * @param {boolean} broadcast - Whether to program in broadcast mode.
+   * @param {Array<number>} flashKeys - Optional flash key sequence.
    * @returns {Promise<any>} Resolves with bootload response.
    */
-  async bootload (hexfile, operation, memory, manualPower, bitRate, broadcast) {
+  async bootload (hexfile, operation, memory, manualPower, bitRate, broadcast, flashKeys) {
+    if (!Array.isArray(flashKeys) || flashKeys.length < 4) {
+      throw new Error('flashKeys must be an array of 4 values');
+    }
+
     if (this.transport.mode === MasterMode.LIN) {
       await this.disableLinMode();
     }
@@ -47,12 +52,16 @@ export class McmLin extends McmGeneric {
     // transfer hex file
     await this.transport.doHexfileTransfer(hexfile);
 
-    const payload = new Uint8Array(8);
+    const payload = new Uint8Array(24);
     payload.set(convertUint32ToUint8Array(bitRate), 0); // baudrate to be used during bootloader operations
     payload[4] = manualPower ? 1 : 0; // 1: manual power cycling
     payload[5] = broadcast ? 1 : 0; // 1: bootloading shall be done in broadcast mode
     payload[6] = memType; // memory type to perform action on (0: NVRAM; 1: flash; 2=flash_cs)
     payload[7] = operation.toLowerCase() === 'program' ? OPP_PROGRAM : OPP_VERIFY; // action type to perform (0: program; 1: verify)
+    payload.set(convertUint32ToUint8Array(flashKeys[0]), 8); // flash protection keys for the chip
+    payload.set(convertUint32ToUint8Array(flashKeys[1]), 12);
+    payload.set(convertUint32ToUint8Array(flashKeys[2]), 16);
+    payload.set(convertUint32ToUint8Array(flashKeys[3]), 20);
 
     try {
       this.transport.mode = MasterMode.BOOTLOADER;
