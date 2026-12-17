@@ -149,6 +149,8 @@ export class UsbTransport {
       bulkReceiverAbort: null
     });
 
+    this._connecting = null;
+    this._connectingDevice = null;
     this._onDisconnect = this._onDisconnect.bind(this);
     navigator.usb.addEventListener('disconnect', this._onDisconnect);
   }
@@ -226,20 +228,42 @@ export class UsbTransport {
     if (this.state._device === null) {
       throw new Error('no device selected yet');
     }
+    const device = this.state._device;
+    // concurrent callers for the same device share one attempt; a second open()
+    // would fail. Check this before isConnected(): the handle reports opened
+    // before the interface is claimed.
+    if (this._connecting && this._connectingDevice === device) {
+      return this._connecting;
+    }
     if (this.isConnected()) {
       return;
     }
+    const attempt = this._doConnect(device).finally(() => {
+      if (this._connecting === attempt) {
+        this._connecting = null;
+        this._connectingDevice = null;
+      }
+    });
+    this._connecting = attempt;
+    this._connectingDevice = device;
+    return attempt;
+  }
 
-    await this.state._device.open();
+  async _doConnect (device) {
+    await device.open();
 
-    if (this.state._device.configuration === null) {
-      await this.state._device.selectConfiguration(1);
+    if (device.configuration === null) {
+      await device.selectConfiguration(1);
     }
 
+    // endpoints are stored per transport: don't mix them up with a newly selected device
+    if (this.state._device !== device) {
+      throw new Error('device selection changed while connecting');
+    }
     await this.detectVendorEndpoints();
 
     try {
-      await this.state._device.claimInterface(this.state.vendorInterfaceNumber);
+      await device.claimInterface(this.state.vendorInterfaceNumber);
     } catch (err) {
       if (!err.message.includes('already claimed')) {
         throw err;
