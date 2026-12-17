@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import axios from 'axios';
 
 import ProgressBar from '../../components/ProgressBar.vue';
@@ -15,7 +15,15 @@ const {
   checked: firmwareRevRead,
   upgradeAvailable,
   firmwareBinaryUrl,
+  refresh,
 } = useFirmwareStatus();
+
+// the shared check may have failed earlier (e.g. transient USB error): retry it
+onMounted(() => {
+  if (!firmwareRevRead.value) {
+    refresh();
+  }
+});
 const working = ref(false);
 const statusMsg = ref('');
 const statusMsgIsError = ref(false);
