@@ -21,6 +21,7 @@ export const mcmVendorRequest = {
   BOOTLOADER_DO: 0x31,
   BOOTLOADER_UART: 0x32,
   BOOTLOADER_PPM: 0x33,
+  BOOTLOADER_LIN: 0x34,
   OTA_DO_TRANSFER: 0x80,
   OTA_UPDATE_BOOT_PARTITION: 0x81,
   RESTART: 0xE0,
@@ -32,6 +33,8 @@ export const mcmMlxMessageId = {
   UART_DO_BTL_ACTION: 0x3200,
   UART_READ_PROJECT_INFO: 0x3201,
   PPM_DO_BTL_ACTION: 0x3300,
+  LIN_DO_BTL_ACTION: 0x3400,
+  LIN_READ_PROJECT_INFO: 0x3401,
   MCM_BULK_MSG_ERROR_REPORT: 0xFFFF,
 };
 
@@ -534,8 +537,8 @@ export class UsbTransport {
     return upgradeFirmware(this, fileContent, progress);
   }
 
-  async doHexfileTransfer (hexfile) {
-    return hexfileTransfer(this, hexfile);
+  async doHexfileTransfer (hexfile, slot = 1) {
+    return hexfileTransfer(this, hexfile, slot);
   }
 
   /** Send a message on the bulk channel.

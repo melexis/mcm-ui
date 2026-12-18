@@ -1,6 +1,6 @@
 import { mcmVendorRequest, MasterMode } from '../js/usbTransport';
 
-export async function hexfileTransfer (master, hexfile) {
+export async function hexfileTransfer (master, hexfile, slot = 1) {
   const decoder = new TextDecoder();
 
   const waitForDone = async () => {
@@ -26,7 +26,7 @@ export async function hexfileTransfer (master, hexfile) {
     master.mode = MasterMode.HEXTRANSFER;
 
     // enable bootloader transfer hex mode
-    await master.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_DO_TRANSFER, 1);
+    await master.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_DO_TRANSFER, slot);
 
     // send hexfile
     await master.vendorTransferOut(hexfile);
