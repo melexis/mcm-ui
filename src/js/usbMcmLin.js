@@ -7,6 +7,13 @@ const BTL_MEMORY = {
   flash: 1,
   flash_cs: 2,
 };
+const BTL_PLATFORM = {
+  auto: 0,
+  mulan2: 1,
+  mulan3: 2,
+  camcu: 3,
+  mlx812xy: 4,
+};
 const OPP_PROGRAM = 0;
 const OPP_VERIFY = 1;
 const OPP_VERIFY_CRC = 2;
@@ -89,15 +96,16 @@ export class McmLin extends McmGeneric {
    * @param {string} hexfile - HEX file content.
    * @param {string} operation - Bootloader operation ('Program', 'Verify', 'Verify_Full').
    * @param {string} memory - Target memory type ('Flash', 'NVRAM', 'EEPROM').
-   * @param {boolean} manualPower - Whether manual power is applied.
    * @param {number} nad - LIN slave Node Address (NAD).
    * @param {number} linBaudrate - LIN baudrate [bps].
    * @param {boolean} fastProtocol - Whether to switch to FAST protocol.
    * @param {number} fastBaudrate - FAST baudrate [bps].
+   * @param {string} platform - Target hardware platform ('auto', 'mulan2', 'mulan3', 'camcu', 'mlx812xy').
    * @param {Array<number>} flashKeys - Optional flash key sequence (4x uint16).
+   * @param {string|null} loaderfile - Optional loader HEX file content (for Mulan2).
    * @returns {Promise<any>} Resolves with bootload response.
    */
-  async linBootload (hexfile, operation, memory, manualPower, nad, linBaudrate, fastProtocol, fastBaudrate, flashKeys) {
+  async linBootload (hexfile, operation, memory, nad, linBaudrate, fastProtocol, fastBaudrate, platform, flashKeys, loaderfile = null) {
     if (!Array.isArray(flashKeys) || flashKeys.length < 4) {
       throw new Error('flashKeys must be an array of 4 values');
     }
@@ -111,6 +119,8 @@ export class McmLin extends McmGeneric {
       throw new Error(`Unknown memory type: "${memory}". Valid types: flash, nvram, eeprom`);
     }
 
+    const platformId = BTL_PLATFORM[String(platform).toLowerCase()] ?? BTL_PLATFORM.auto;
+
     let action = OPP_VERIFY_CRC;
     if (operation.toLowerCase() === 'program') {
       action = OPP_PROGRAM;
@@ -120,8 +130,11 @@ export class McmLin extends McmGeneric {
 
     const hasKey = flashKeys.some((k) => k !== 0);
 
-    // transfer hex file
-    await this.transport.doHexfileTransfer(hexfile);
+    // transfer hex file(s)
+    await this.transport.doHexfileTransfer(hexfile, 1);
+    if (loaderfile !== null) {
+      await this.transport.doHexfileTransfer(loaderfile, 2);
+    }
 
     const payload = new Uint8Array(20);
     payload.set(convertUint32ToUint8Array(fastBaudrate), 0); // FAST baudrate
@@ -132,7 +145,7 @@ export class McmLin extends McmGeneric {
     payload.set(convertUint16ToUint8Array(flashKeys[3]), 12);
     payload[14] = hasKey ? 8 : 0; // unlock_key_len
     payload[15] = nad & 0xFF; // slave node address
-    payload[16] = manualPower ? 1 : 0; // 1: manual power cycling
+    payload[16] = platformId; // platform (0: auto, 1: mulan2, 2: mulan3, 3: camcu, 4: mlx812xy)
     payload[17] = fastProtocol ? 1 : 0; // 1: FAST protocol
     payload[18] = memType; // memory type (0: NVRAM; 1: flash)
     payload[19] = action; // action type (0: program; 1: verify; 2: verify_crc)

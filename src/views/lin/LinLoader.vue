@@ -8,12 +8,13 @@ import { getFileContent } from '../../js/fileHandlers';
 import { useUsbTransport } from '../../js/usbTransport';
 import { McmLin } from '../../js/usbMcmLin';
 
-const manualPower = ref(false);
+const chipPlatform = ref('auto');
 const enFast = ref(true);
 const linBaud = ref(19200);
 const fastBaud = ref(115200);
 const linNad = ref(127);
 const flashKey = ref('');
+const loaderFile = ref(null);
 const flashFile = ref(null);
 const nvramFile = ref(null);
 const errorMsg = ref('');
@@ -59,6 +60,15 @@ function onFlashKeyChange () {
 function setErrorMessage (msg, isError = true) {
   errorMsg.value = msg;
   isErrorMsg.value = isError;
+}
+
+function onLoaderFileChange (e) {
+  const files = e.target.files || e.dataTransfer.files;
+  loaderFile.value = null;
+  if (!files.length) {
+    return;
+  }
+  loaderFile.value = files[0];
 }
 
 function onFlashFileChange (e) {
@@ -110,36 +120,47 @@ function program (operation, memory) {
     });
 }
 
-function doAction (operation, memory, file) {
+async function doAction (operation, memory, file) {
   progbarProgress.value = 10;
   setErrorMessage('Connection opened...', false);
-  return getFileContent(file)
-    .then((hexfile) => {
-      progbarProgress.value = 15;
-      setErrorMessage(`File successfully processed, ${memory} operation in progress...`, false);
-      return mcm.linBootload(
-        hexfile,
-        operation,
-        memory,
-        manualPower.value,
-        Number(linNad.value),
-        linBaud.value,
-        enFast.value,
-        fastBaud.value,
-        flashKeys);
-    });
+  const hexfile = await getFileContent(file);
+  let loaderfile = null;
+  if (computedLoaderEnabled() && loaderFile.value !== null) {
+    loaderfile = await getFileContent(loaderFile.value);
+  }
+  progbarProgress.value = 15;
+  setErrorMessage(`File(s) successfully processed, ${memory} operation in progress...`, false);
+  return mcm.linBootload(
+    hexfile,
+    operation,
+    memory,
+    Number(linNad.value),
+    linBaud.value,
+    enFast.value,
+    fastBaud.value,
+    chipPlatform.value,
+    computedKeyEnabled() ? flashKeys : [0, 0, 0, 0],
+    loaderfile);
 }
 
 function computedIdle () {
   return (progbarProgress.value === 0) || (progbarProgress.value === 100);
 }
 
+function computedKeyEnabled () {
+  return ['auto', 'mulan2', 'mulan3'].includes(chipPlatform.value);
+}
+
+function computedLoaderEnabled () {
+  return ['auto', 'mulan2'].includes(chipPlatform.value);
+}
+
 function computedFlashEnabled () {
-  return (flashFile.value !== null) && !flashKeyError.value && computedIdle();
+  return (flashFile.value !== null) && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
 }
 
 function computedNvramEnabled () {
-  return (nvramFile.value !== null) && !flashKeyError.value && computedIdle();
+  return (nvramFile.value !== null) && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
 }
 </script>
 
@@ -153,24 +174,6 @@ function computedNvramEnabled () {
       <div class="col-md-5">
         <h2>Configuration</h2>
         <form @submit.prevent>
-          <div
-            id="manualpower"
-            class="form-check"
-          >
-            <input
-              id="checkmanualpower"
-              v-model="manualPower"
-              class="form-check-input"
-              type="checkbox"
-              :disabled="!computedIdle()"
-            >
-            <label
-              class="form-check-label"
-              for="checkmanualpower"
-            >
-              Manual power cycling
-            </label>
-          </div>
           <fieldset id="linfieldset">
             <legend>LIN</legend>
             <div id="linnad">
@@ -262,19 +265,53 @@ function computedNvramEnabled () {
             </div>
           </fieldset>
           <br>
-          <div id="flashkey">
-            <label for="textFlashKey">Flash protection key</label>
-            <input
-              id="textFlashKey"
-              v-model="flashKey"
-              class="form-control"
-              :style="flashKeyError ? 'color:red' : ''"
-              type="text"
-              title="Flash protection key for supporting products only.&#10;Write as 'HHHH:HHHH:HHHH:HHHH' or 'HHHHHHHH:HHHHHHHH'.&#10;Leave empty to use chip default value."
-              :disabled="!computedIdle()"
-              @change="onFlashKeyChange"
+          <fieldset id="genfieldset">
+            <legend>General</legend>
+            <div id="product">
+              <label for="selectplatform">Platform</label>
+              <select
+                id="selectplatform"
+                v-model="chipPlatform"
+                class="form-select"
+                :disabled="!computedIdle()"
+              >
+                <option
+                  selected
+                  value="auto"
+                >
+                  Automatic detection
+                </option>
+                <option value="mulan2">
+                  Mulan2
+                </option>
+                <option value="mulan3">
+                  Mulan3
+                </option>
+                <option value="camcu">
+                  CAMCU
+                </option>
+                <option value="mlx812xy">
+                  MLX812xy
+                </option>
+              </select>
+            </div>
+            <div
+              v-if="computedKeyEnabled()"
+              id="flashkey"
             >
-          </div>
+              <label for="textFlashKey">Protection key <small>(Only applicable for Mulan2/3 platforms)</small></label>
+              <input
+                id="textFlashKey"
+                v-model="flashKey"
+                class="form-control"
+                :style="flashKeyError ? 'color:red' : ''"
+                type="text"
+                title="Flash protection key for supporting products only.&#10;Write as 'HHHH:HHHH:HHHH:HHHH' or 'HHHHHHHH:HHHHHHHH'.&#10;Leave empty to use chip default value."
+                :disabled="!computedIdle()"
+                @change="onFlashKeyChange"
+              >
+            </div>
+          </fieldset>
         </form>
       </div>
       <div class="col-md-6 offset-md-1">
@@ -328,6 +365,21 @@ function computedNvramEnabled () {
           >
             Verify
           </button>
+        </div>
+        <br>
+        <div
+          v-if="computedLoaderEnabled()"
+          id="loader"
+        >
+          <h2>Loader</h2>
+          <p><small>Only applicable for Mulan2 platforms.</small></p>
+          <input
+            type="file"
+            class="mlx-file"
+            accept=".hex"
+            :disabled="!computedIdle()"
+            @change="onLoaderFileChange"
+          >
         </div>
       </div>
     </div>

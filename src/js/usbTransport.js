@@ -537,8 +537,8 @@ export class UsbTransport {
     return upgradeFirmware(this, fileContent, progress);
   }
 
-  async doHexfileTransfer (hexfile) {
-    return hexfileTransfer(this, hexfile);
+  async doHexfileTransfer (hexfile, slot = 1) {
+    return hexfileTransfer(this, hexfile, slot);
   }
 
   /** Send a message on the bulk channel.
