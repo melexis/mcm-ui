@@ -1,7 +1,7 @@
-import { reactive, inject } from 'vue';
+import { reactive, inject, toRaw } from 'vue';
 
-import { upgradeFirmware } from './usbMasterFirmware';
-import { hexfileTransfer } from './usbMasterHexTransfer';
+import { upgradeFirmware } from './usbMasterFirmware.js';
+import { hexfileTransfer } from './usbMasterHexTransfer.js';
 
 const UsbTransportSymbol = Symbol('UsbTransport');
 
@@ -157,8 +157,11 @@ export class UsbTransport {
     this._connectingDevice = null;
     this._terminatingRead = null;
     this._unterminatedDevice = null;
+    this._terminateTimeoutMs = 500;
     this._onDisconnect = this._onDisconnect.bind(this);
-    navigator.usb.addEventListener('disconnect', this._onDisconnect);
+    if (typeof navigator !== 'undefined' && navigator.usb) {
+      navigator.usb.addEventListener('disconnect', this._onDisconnect);
+    }
   }
 
   /** Internal handler for USB disconnect events.
@@ -166,10 +169,10 @@ export class UsbTransport {
    * Called by the browser when a USBDevice is physically detached.
    */
   _onDisconnect (event) {
-    if (this._unterminatedDevice && this._unterminatedDevice === event.device) {
+    if (this._unterminatedDevice && toRaw(this._unterminatedDevice) === toRaw(event.device)) {
       this._unterminatedDevice = null;
     }
-    if (this.state._device && this.state._device === event.device) {
+    if (this.state._device && toRaw(this.state._device) === toRaw(event.device)) {
       this.state._device = null;
     }
   }
@@ -177,7 +180,9 @@ export class UsbTransport {
   /** Clean up event listeners, reactive state, and close the device if open. */
   async dispose () {
     await this.stopBulkReceiver();
-    navigator.usb.removeEventListener('disconnect', this._onDisconnect);
+    if (typeof navigator !== 'undefined' && navigator.usb) {
+      navigator.usb.removeEventListener('disconnect', this._onDisconnect);
+    }
     if (this.state._device?.opened) {
       try {
         await this.state._device.close();
@@ -244,7 +249,7 @@ export class UsbTransport {
     if (this.state._device === null) {
       throw new Error('no device selected yet');
     }
-    if (this._unterminatedDevice && this.state._device === this._unterminatedDevice) {
+    if (this._unterminatedDevice && toRaw(this.state._device) === toRaw(this._unterminatedDevice)) {
       throw new Error('USB device has an unterminated transfer and cannot be reused');
     }
     const device = this.state._device;
@@ -594,20 +599,22 @@ export class UsbTransport {
       }
 
       const readPromise = this.vendorTransferIn();
-      const dev = this.state._device;
+      const dev = toRaw(this.state._device);
       let readSettled = false;
+      let closeSettled = true;
+      const clearQuarantineIfSettled = () => {
+        if (readSettled && closeSettled && toRaw(this._unterminatedDevice) === dev) {
+          this._unterminatedDevice = null;
+        }
+      };
       readPromise.then(
         () => {
           readSettled = true;
-          if (this._unterminatedDevice === dev) {
-            this._unterminatedDevice = null;
-          }
+          clearQuarantineIfSettled();
         },
         () => {
           readSettled = true;
-          if (this._unterminatedDevice === dev) {
-            this._unterminatedDevice = null;
-          }
+          clearQuarantineIfSettled();
         }
       );
 
@@ -625,31 +632,32 @@ export class UsbTransport {
         chunk = await Promise.race([readPromise, timeoutPromise]);
       } catch (err) {
         if (timedOut && !readSettled) {
-          const TERMINATE_TIMEOUT_MS = 500;
+          const terminateTimeoutMs = this._terminateTimeoutMs ?? 500;
           const terminateTask = (async () => {
+            this._unterminatedDevice = dev;
+            const waitTasks = [readPromise.catch(() => {})];
             if (dev?.opened) {
-              try {
-                await Promise.race([
-                  dev.close(),
-                  new Promise((resolve) => setTimeout(resolve, TERMINATE_TIMEOUT_MS))
-                ]);
-              } catch {}
+              closeSettled = false;
+              const closePromise = Promise.resolve()
+                .then(() => dev.close())
+                .finally(() => {
+                  closeSettled = true;
+                  clearQuarantineIfSettled();
+                });
+              waitTasks.push(closePromise.catch(() => {}));
             }
-            if (!readSettled) {
-              await Promise.race([
-                readPromise.catch(() => {}),
-                new Promise((resolve) => setTimeout(resolve, TERMINATE_TIMEOUT_MS))
-              ]);
-            }
+            await Promise.race([
+              Promise.all(waitTasks),
+              new Promise((resolve) => setTimeout(resolve, terminateTimeoutMs))
+            ]);
             this.state.vendorInterfaceNumber = null;
             this.state.vendorInEndpoint = null;
             this.state.vendorInPacketSize = null;
             this.state.vendorOutEndpoint = null;
-            if (!readSettled) {
-              this._unterminatedDevice = dev;
-              if (this.state._device === dev) {
-                this.state._device = null;
-              }
+            if (readSettled && closeSettled) {
+              clearQuarantineIfSettled();
+            } else if (toRaw(this.state._device) === dev) {
+              this.state._device = null;
             }
           })();
           this._terminatingRead = terminateTask.finally(() => {
