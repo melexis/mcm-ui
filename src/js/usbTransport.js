@@ -1,7 +1,7 @@
-import { reactive, inject } from 'vue';
+import { reactive, inject, toRaw } from 'vue';
 
-import { upgradeFirmware } from './usbMasterFirmware';
-import { hexfileTransfer } from './usbMasterHexTransfer';
+import { upgradeFirmware } from './usbMasterFirmware.js';
+import { hexfileTransfer } from './usbMasterHexTransfer.js';
 
 const UsbTransportSymbol = Symbol('UsbTransport');
 
@@ -21,6 +21,7 @@ export const mcmVendorRequest = {
   BOOTLOADER_DO: 0x31,
   BOOTLOADER_UART: 0x32,
   BOOTLOADER_PPM: 0x33,
+  BOOTLOADER_LIN: 0x34,
   OTA_DO_TRANSFER: 0x80,
   OTA_UPDATE_BOOT_PARTITION: 0x81,
   RESTART: 0xE0,
@@ -32,6 +33,8 @@ export const mcmMlxMessageId = {
   UART_DO_BTL_ACTION: 0x3200,
   UART_READ_PROJECT_INFO: 0x3201,
   PPM_DO_BTL_ACTION: 0x3300,
+  LIN_DO_BTL_ACTION: 0x3400,
+  LIN_READ_PROJECT_INFO: 0x3401,
   MCM_BULK_MSG_ERROR_REPORT: 0xFFFF,
 };
 
@@ -146,13 +149,19 @@ export class UsbTransport {
       vendorInPacketSize: null,
       vendorOutEndpoint: null,
       bulkReceiverRunning: false,
-      bulkReceiverAbort: null
+      bulkReceiverAbort: null,
+      bootloaderBusy: false
     });
 
     this._connecting = null;
     this._connectingDevice = null;
+    this._terminatingRead = null;
+    this._unterminatedDevices = new Map();
+    this._terminateTimeoutMs = 500;
     this._onDisconnect = this._onDisconnect.bind(this);
-    navigator.usb.addEventListener('disconnect', this._onDisconnect);
+    if (typeof navigator !== 'undefined' && navigator.usb) {
+      navigator.usb.addEventListener('disconnect', this._onDisconnect);
+    }
   }
 
   /** Internal handler for USB disconnect events.
@@ -160,7 +169,10 @@ export class UsbTransport {
    * Called by the browser when a USBDevice is physically detached.
    */
   _onDisconnect (event) {
-    if (this.state._device && this.state._device === event.device) {
+    if (event?.device) {
+      this._unterminatedDevices.delete(toRaw(event.device));
+    }
+    if (this.state._device && toRaw(this.state._device) === toRaw(event.device)) {
       this.state._device = null;
     }
   }
@@ -168,7 +180,9 @@ export class UsbTransport {
   /** Clean up event listeners, reactive state, and close the device if open. */
   async dispose () {
     await this.stopBulkReceiver();
-    navigator.usb.removeEventListener('disconnect', this._onDisconnect);
+    if (typeof navigator !== 'undefined' && navigator.usb) {
+      navigator.usb.removeEventListener('disconnect', this._onDisconnect);
+    }
     if (this.state._device?.opened) {
       try {
         await this.state._device.close();
@@ -183,11 +197,15 @@ export class UsbTransport {
     this.state.vendorOutEndpoint = null;
     this.state.bulkReceiverAbort = null;
     this.state.bulkReceiverRunning = false;
+    this.state.bootloaderBusy = false;
     this.state._mode = MasterMode.NONE;
   }
 
   /** Inject a USBDevice object. */
   setDevice (device) {
+    if (this.state.bootloaderBusy) {
+      throw new Error('Cannot change device while a bootloader operation is in progress');
+    }
     this.state._device = device;
   }
 
@@ -225,8 +243,14 @@ export class UsbTransport {
    * @throws {Error} If no device is selected or connection fails.
    */
   async connect () {
+    if (this._terminatingRead) {
+      await this._terminatingRead;
+    }
     if (this.state._device === null) {
       throw new Error('no device selected yet');
+    }
+    if (this._unterminatedDevices.has(toRaw(this.state._device))) {
+      throw new Error('USB device has an unterminated transfer and cannot be reused');
     }
     const device = this.state._device;
     // concurrent callers for the same device share one attempt; a second open()
@@ -288,6 +312,7 @@ export class UsbTransport {
       this.state.vendorInEndpoint = null;
       this.state.vendorInPacketSize = null;
       this.state.vendorOutEndpoint = null;
+      this.state.bootloaderBusy = false;
     }
   }
 
@@ -534,8 +559,8 @@ export class UsbTransport {
     return upgradeFirmware(this, fileContent, progress);
   }
 
-  async doHexfileTransfer (hexfile) {
-    return hexfileTransfer(this, hexfile);
+  async doHexfileTransfer (hexfile, slot = 1) {
+    return hexfileTransfer(this, hexfile, slot);
   }
 
   /** Send a message on the bulk channel.
@@ -568,7 +593,103 @@ export class UsbTransport {
     const stopTime = Date.now() + timeout;
 
     while (rxLength > message.length) {
-      const chunk = await this.vendorTransferIn();
+      const remainingMs = stopTime - Date.now();
+      if (remainingMs <= 0) {
+        throw new Error('No valid response received before timeout');
+      }
+
+      const readPromise = this.vendorTransferIn();
+      const dev = toRaw(this.state._device);
+      const quarantineToken = Symbol('usb-read-quarantine');
+      let quarantined = false;
+      let readSettled = false;
+      let closeSettled = true;
+      const clearQuarantineIfSettled = () => {
+        if (quarantined && readSettled && closeSettled && dev !== null) {
+          const tokens = this._unterminatedDevices.get(dev);
+          if (tokens) {
+            tokens.delete(quarantineToken);
+            if (tokens.size === 0) {
+              this._unterminatedDevices.delete(dev);
+            }
+          }
+        }
+      };
+      readPromise.then(
+        () => {
+          readSettled = true;
+          clearQuarantineIfSettled();
+        },
+        () => {
+          readSettled = true;
+          clearQuarantineIfSettled();
+        }
+      );
+
+      let timedOut = false;
+      let timeoutId = null;
+      const timeoutPromise = new Promise((_resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('No valid response received before timeout'));
+        }, remainingMs);
+      });
+
+      let chunk;
+      try {
+        chunk = await Promise.race([readPromise, timeoutPromise]);
+      } catch (err) {
+        if (timedOut && !readSettled) {
+          const terminateTimeoutMs = this._terminateTimeoutMs ?? 500;
+          const terminateTask = (async () => {
+            if (dev !== null) {
+              quarantined = true;
+              let tokens = this._unterminatedDevices.get(dev);
+              if (!tokens) {
+                tokens = new Set();
+                this._unterminatedDevices.set(dev, tokens);
+              }
+              tokens.add(quarantineToken);
+            }
+            const waitTasks = [readPromise.catch(() => {})];
+            if (dev?.opened) {
+              closeSettled = false;
+              const closePromise = Promise.resolve()
+                .then(() => dev.close())
+                .finally(() => {
+                  closeSettled = true;
+                  clearQuarantineIfSettled();
+                });
+              waitTasks.push(closePromise.catch(() => {}));
+            }
+            await Promise.race([
+              Promise.all(waitTasks),
+              new Promise((resolve) => setTimeout(resolve, terminateTimeoutMs))
+            ]);
+            this.state.vendorInterfaceNumber = null;
+            this.state.vendorInEndpoint = null;
+            this.state.vendorInPacketSize = null;
+            this.state.vendorOutEndpoint = null;
+            if (readSettled && closeSettled) {
+              clearQuarantineIfSettled();
+            } else if (toRaw(this.state._device) === dev) {
+              this.state._device = null;
+            }
+          })();
+          this._terminatingRead = terminateTask.finally(() => {
+            if (this._terminatingRead === terminateTask) {
+              this._terminatingRead = null;
+            }
+          });
+          await this._terminatingRead;
+        }
+        throw err;
+      } finally {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+      }
+
       message = concatUint8Arrays(message, chunk);
 
       while (message.length >= 6) {

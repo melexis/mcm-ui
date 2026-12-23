@@ -1,4 +1,4 @@
-import { mcmVendorRequest, MasterMode } from '../js/usbTransport';
+import { mcmVendorRequest, MasterMode } from '../js/usbTransport.js';
 
 export async function upgradeFirmware (master, fileContent, onProgress) {
   const total = fileContent.byteLength;

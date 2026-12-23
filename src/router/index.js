@@ -70,6 +70,12 @@ const routes = [
             component: () =>
               import(/* webpackChunkName: "app" */ '@/views/lin/LinCommander.vue'),
           },
+          {
+            path: 'loader',
+            name: 'lin-loader',
+            component: () =>
+              import(/* webpackChunkName: "app" */ '@/views/lin/LinLoader.vue'),
+          },
         ],
       },
       {
