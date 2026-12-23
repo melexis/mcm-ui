@@ -176,3 +176,55 @@ test('receiveBulkMlxMessage tracks quarantine per device across multiple devices
   await transport.connect();
   assert.equal(transport.isConnected(), true);
 });
+
+test('retrying a read and then calling connect() while close() is pending keeps device quarantined', async () => {
+  let rejectTransferIn;
+  let resolveClose;
+
+  const dev = createMockDevice({
+    onTransferIn: () => new Promise((_resolve, reject) => {
+      rejectTransferIn = reject;
+    }),
+    onClose: (device) => new Promise((resolve) => {
+      setTimeout(() => {
+        rejectTransferIn(new Error('Transfer aborted'));
+      }, 5);
+      resolveClose = () => {
+        device.opened = false;
+        resolve();
+      };
+    })
+  });
+
+  const transport = new UsbTransport();
+  transport._terminateTimeoutMs = 25;
+  transport.setDevice(dev);
+  transport.detectVendorEndpoints();
+
+  await assert.rejects(
+    () => transport.receiveBulkMlxMessage(0x3400, 15),
+    /No valid response received before timeout/
+  );
+  assert.equal(transport._unterminatedDevices.has(dev), true);
+
+  // Re-select dev while close() is still pending and retry receiveBulkMlxMessage()
+  transport.setDevice(dev);
+  await assert.rejects(
+    () => transport.receiveBulkMlxMessage(0x3400, 15),
+    /USB device has an unterminated transfer and cannot be reused/
+  );
+
+  // The failed retry must not clear the quarantine created by the first timed-out read
+  assert.equal(transport._unterminatedDevices.has(dev), true);
+  await assert.rejects(
+    () => transport.connect(),
+    /USB device has an unterminated transfer and cannot be reused/
+  );
+
+  // Once the original close() settles, the quarantine is cleared
+  resolveClose();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(transport._unterminatedDevices.has(dev), false);
+  await transport.connect();
+  assert.equal(transport.isConnected(), true);
+});

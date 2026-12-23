@@ -156,7 +156,7 @@ export class UsbTransport {
     this._connecting = null;
     this._connectingDevice = null;
     this._terminatingRead = null;
-    this._unterminatedDevices = new Set();
+    this._unterminatedDevices = new Map();
     this._terminateTimeoutMs = 500;
     this._onDisconnect = this._onDisconnect.bind(this);
     if (typeof navigator !== 'undefined' && navigator.usb) {
@@ -600,11 +600,19 @@ export class UsbTransport {
 
       const readPromise = this.vendorTransferIn();
       const dev = toRaw(this.state._device);
+      const quarantineToken = Symbol('usb-read-quarantine');
+      let quarantined = false;
       let readSettled = false;
       let closeSettled = true;
       const clearQuarantineIfSettled = () => {
-        if (readSettled && closeSettled && dev !== null) {
-          this._unterminatedDevices.delete(dev);
+        if (quarantined && readSettled && closeSettled && dev !== null) {
+          const tokens = this._unterminatedDevices.get(dev);
+          if (tokens) {
+            tokens.delete(quarantineToken);
+            if (tokens.size === 0) {
+              this._unterminatedDevices.delete(dev);
+            }
+          }
         }
       };
       readPromise.then(
@@ -635,7 +643,13 @@ export class UsbTransport {
           const terminateTimeoutMs = this._terminateTimeoutMs ?? 500;
           const terminateTask = (async () => {
             if (dev !== null) {
-              this._unterminatedDevices.add(dev);
+              quarantined = true;
+              let tokens = this._unterminatedDevices.get(dev);
+              if (!tokens) {
+                tokens = new Set();
+                this._unterminatedDevices.set(dev, tokens);
+              }
+              tokens.add(quarantineToken);
             }
             const waitTasks = [readPromise.catch(() => {})];
             if (dev?.opened) {
