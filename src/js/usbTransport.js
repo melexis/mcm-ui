@@ -149,7 +149,8 @@ export class UsbTransport {
       vendorInPacketSize: null,
       vendorOutEndpoint: null,
       bulkReceiverRunning: false,
-      bulkReceiverAbort: null
+      bulkReceiverAbort: null,
+      bootloaderBusy: false
     });
 
     this._connecting = null;
@@ -186,6 +187,7 @@ export class UsbTransport {
     this.state.vendorOutEndpoint = null;
     this.state.bulkReceiverAbort = null;
     this.state.bulkReceiverRunning = false;
+    this.state.bootloaderBusy = false;
     this.state._mode = MasterMode.NONE;
   }
 
@@ -291,6 +293,7 @@ export class UsbTransport {
       this.state.vendorInEndpoint = null;
       this.state.vendorInPacketSize = null;
       this.state.vendorOutEndpoint = null;
+      this.state.bootloaderBusy = false;
     }
   }
 
@@ -571,7 +574,37 @@ export class UsbTransport {
     const stopTime = Date.now() + timeout;
 
     while (rxLength > message.length) {
-      const chunk = await this.vendorTransferIn();
+      const remainingMs = stopTime - Date.now();
+      if (remainingMs <= 0) {
+        throw new Error('No valid response received before timeout');
+      }
+
+      let timeoutId = null;
+      const chunk = await Promise.race([
+        this.vendorTransferIn(),
+        new Promise((_resolve, reject) => {
+          timeoutId = setTimeout(async () => {
+            const dev = this.state._device;
+            const epIn = this.state.vendorInEndpoint?.endpointNumber;
+            try {
+              if (dev?.opened && epIn !== undefined && epIn !== null) {
+                await dev.clearHalt('in', epIn);
+              }
+            } catch {}
+            try {
+              if (dev?.opened) {
+                await dev.close();
+              }
+            } catch {}
+            reject(new Error('No valid response received before timeout'));
+          }, remainingMs);
+        })
+      ]).finally(() => {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+      });
+
       message = concatUint8Arrays(message, chunk);
 
       while (message.length >= 6) {

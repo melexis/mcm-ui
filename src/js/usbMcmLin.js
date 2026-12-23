@@ -72,6 +72,8 @@ export class McmLin extends McmGeneric {
     payload.set(convertUint32ToUint8Array(flashKeys[2]), 16);
     payload.set(convertUint32ToUint8Array(flashKeys[3]), 20);
 
+    let actionError = null;
+    let cleanupError = null;
     try {
       this.transport.mode = MasterMode.BOOTLOADER;
 
@@ -84,10 +86,20 @@ export class McmLin extends McmGeneric {
         payload,
         10000
       );
+    } catch (err) {
+      actionError = err;
     } finally {
-      // disable ppm btl command mode
-      await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_PPM, 0);
-      this.transport.mode = MasterMode.NONE;
+      try {
+        // disable ppm btl command mode
+        await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_PPM, 0);
+      } catch (err) {
+        cleanupError = err;
+      } finally {
+        this.transport.mode = MasterMode.NONE;
+      }
+    }
+    if (actionError || cleanupError) {
+      throw actionError || cleanupError;
     }
   }
 
@@ -106,12 +118,21 @@ export class McmLin extends McmGeneric {
    * @returns {Promise<any>} Resolves with bootload response.
    */
   async linBootload (hexfile, operation, memory, nad, linBaudrate, fastProtocol, fastBaudrate, platform, flashKeys, loaderfile = null) {
+    if (
+      this.transport.state.bootloaderBusy ||
+      this.transport.mode === MasterMode.BOOTLOADER ||
+      this.transport.mode === MasterMode.HEXTRANSFER
+    ) {
+      throw new Error('Another bootloader operation is already in progress');
+    }
+
     if (!Array.isArray(flashKeys) || flashKeys.length < 4) {
       throw new Error('flashKeys must be an array of 4 values');
     }
 
-    if (this.transport.mode === MasterMode.LIN) {
-      await this.disableLinMode();
+    const parsedNad = Number(nad);
+    if (!Number.isInteger(parsedNad) || parsedNad < 1 || parsedNad > 255) {
+      throw new Error('Invalid NAD: must be an integer between 1 and 255');
     }
 
     const memType = BTL_MEMORY[memory.toLowerCase()];
@@ -130,42 +151,63 @@ export class McmLin extends McmGeneric {
 
     const hasKey = flashKeys.some((k) => k !== 0);
 
-    // transfer hex file(s)
-    await this.transport.doHexfileTransfer(hexfile, 1);
-    if (loaderfile !== null) {
-      await this.transport.doHexfileTransfer(loaderfile, 2);
-    }
-
-    const payload = new Uint8Array(20);
-    payload.set(convertUint32ToUint8Array(fastBaudrate), 0); // FAST baudrate
-    payload.set(convertUint16ToUint8Array(linBaudrate), 4); // LIN baudrate
-    payload.set(convertUint16ToUint8Array(flashKeys[0]), 6); // flash protection keys (4x uint16)
-    payload.set(convertUint16ToUint8Array(flashKeys[1]), 8);
-    payload.set(convertUint16ToUint8Array(flashKeys[2]), 10);
-    payload.set(convertUint16ToUint8Array(flashKeys[3]), 12);
-    payload[14] = hasKey ? 8 : 0; // unlock_key_len
-    payload[15] = nad & 0xFF; // slave node address
-    payload[16] = platformId; // platform (0: auto, 1: mulan2, 2: mulan3, 3: camcu, 4: mlx812xy)
-    payload[17] = fastProtocol ? 1 : 0; // 1: FAST protocol
-    payload[18] = memType; // memory type (0: NVRAM; 1: flash)
-    payload[19] = action; // action type (0: program; 1: verify; 2: verify_crc)
-
+    this.transport.state.bootloaderBusy = true;
     try {
-      this.transport.mode = MasterMode.BOOTLOADER;
+      if (this.transport.mode === MasterMode.LIN) {
+        await this.disableLinMode();
+      }
 
-      // enable lin btl command mode
-      await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 1);
+      // transfer hex file(s)
+      await this.transport.doHexfileTransfer(hexfile, 1);
+      if (loaderfile !== null) {
+        await this.transport.doHexfileTransfer(loaderfile, 2);
+      }
 
-      // do bootloading action
-      await this.transport.sendBulkMlxMessageAndWaitResponse(
-        mcmMlxMessageId.LIN_DO_BTL_ACTION,
-        payload,
-        60000
-      );
+      const payload = new Uint8Array(20);
+      payload.set(convertUint32ToUint8Array(fastBaudrate), 0); // FAST baudrate
+      payload.set(convertUint16ToUint8Array(linBaudrate), 4); // LIN baudrate
+      payload.set(convertUint16ToUint8Array(flashKeys[0]), 6); // flash protection keys (4x uint16)
+      payload.set(convertUint16ToUint8Array(flashKeys[1]), 8);
+      payload.set(convertUint16ToUint8Array(flashKeys[2]), 10);
+      payload.set(convertUint16ToUint8Array(flashKeys[3]), 12);
+      payload[14] = hasKey ? 8 : 0; // unlock_key_len
+      payload[15] = parsedNad; // slave node address
+      payload[16] = platformId; // platform (0: auto, 1: mulan2, 2: mulan3, 3: camcu, 4: mlx812xy)
+      payload[17] = fastProtocol ? 1 : 0; // 1: FAST protocol
+      payload[18] = memType; // memory type (0: NVRAM; 1: flash)
+      payload[19] = action; // action type (0: program; 1: verify; 2: verify_crc)
+
+      let actionError = null;
+      let cleanupError = null;
+      try {
+        this.transport.mode = MasterMode.BOOTLOADER;
+
+        // enable lin btl command mode
+        await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 1);
+
+        // do bootloading action
+        await this.transport.sendBulkMlxMessageAndWaitResponse(
+          mcmMlxMessageId.LIN_DO_BTL_ACTION,
+          payload,
+          60000
+        );
+      } catch (err) {
+        actionError = err;
+      } finally {
+        try {
+          // disable lin btl command mode
+          await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 0);
+        } catch (err) {
+          cleanupError = err;
+        } finally {
+          this.transport.mode = MasterMode.NONE;
+        }
+      }
+      if (actionError || cleanupError) {
+        throw actionError || cleanupError;
+      }
     } finally {
-      // disable lin btl command mode
-      await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 0);
-      this.transport.mode = MasterMode.NONE;
+      this.transport.state.bootloaderBusy = false;
     }
   }
 

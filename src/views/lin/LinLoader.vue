@@ -5,7 +5,7 @@ import ProgressBar from '../../components/ProgressBar.vue';
 import StatusMessage from '../../components/StatusMessage.vue';
 
 import { getFileContent } from '../../js/fileHandlers';
-import { useUsbTransport } from '../../js/usbTransport';
+import { MasterMode, useUsbTransport } from '../../js/usbTransport';
 import { McmLin } from '../../js/usbMcmLin';
 
 const chipPlatform = ref('auto');
@@ -90,10 +90,21 @@ function onNvramFileChange (e) {
 }
 
 function program (operation, memory) {
+  if (!computedIdle()) {
+    return;
+  }
+
   let file;
   progbarProgress.value = 0;
   progbarIsAnimated.value = true;
   setErrorMessage('', false);
+
+  if (!computedNadValid()) {
+    progbarProgress.value = 0;
+    progbarIsAnimated.value = false;
+    setErrorMessage('Invalid Node Address (NAD): must be between 1 and 255');
+    return;
+  }
 
   if (memory === 'Flash') {
     file = flashFile.value;
@@ -144,7 +155,19 @@ async function doAction (operation, memory, file) {
 }
 
 function computedIdle () {
-  return (progbarProgress.value === 0) || (progbarProgress.value === 100);
+  return !transport.state.bootloaderBusy &&
+    transport.mode !== MasterMode.BOOTLOADER &&
+    transport.mode !== MasterMode.HEXTRANSFER &&
+    ((progbarProgress.value === 0) || (progbarProgress.value === 100));
+}
+
+function computedNadValid () {
+  const raw = String(linNad.value).trim();
+  if (!/^\d+$/.test(raw)) {
+    return false;
+  }
+  const nad = Number(raw);
+  return Number.isInteger(nad) && nad >= 1 && nad <= 255;
 }
 
 function computedKeyEnabled () {
@@ -156,11 +179,11 @@ function computedLoaderEnabled () {
 }
 
 function computedFlashEnabled () {
-  return (flashFile.value !== null) && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
+  return (flashFile.value !== null) && computedNadValid() && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
 }
 
 function computedNvramEnabled () {
-  return (nvramFile.value !== null) && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
+  return (nvramFile.value !== null) && computedNadValid() && (!computedKeyEnabled() || !flashKeyError.value) && computedIdle();
 }
 </script>
 
