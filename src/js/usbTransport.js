@@ -156,7 +156,7 @@ export class UsbTransport {
     this._connecting = null;
     this._connectingDevice = null;
     this._terminatingRead = null;
-    this._unterminatedDevice = null;
+    this._unterminatedDevices = new Set();
     this._terminateTimeoutMs = 500;
     this._onDisconnect = this._onDisconnect.bind(this);
     if (typeof navigator !== 'undefined' && navigator.usb) {
@@ -169,8 +169,8 @@ export class UsbTransport {
    * Called by the browser when a USBDevice is physically detached.
    */
   _onDisconnect (event) {
-    if (this._unterminatedDevice && toRaw(this._unterminatedDevice) === toRaw(event.device)) {
-      this._unterminatedDevice = null;
+    if (event?.device) {
+      this._unterminatedDevices.delete(toRaw(event.device));
     }
     if (this.state._device && toRaw(this.state._device) === toRaw(event.device)) {
       this.state._device = null;
@@ -249,7 +249,7 @@ export class UsbTransport {
     if (this.state._device === null) {
       throw new Error('no device selected yet');
     }
-    if (this._unterminatedDevice && toRaw(this.state._device) === toRaw(this._unterminatedDevice)) {
+    if (this._unterminatedDevices.has(toRaw(this.state._device))) {
       throw new Error('USB device has an unterminated transfer and cannot be reused');
     }
     const device = this.state._device;
@@ -603,8 +603,8 @@ export class UsbTransport {
       let readSettled = false;
       let closeSettled = true;
       const clearQuarantineIfSettled = () => {
-        if (readSettled && closeSettled && toRaw(this._unterminatedDevice) === dev) {
-          this._unterminatedDevice = null;
+        if (readSettled && closeSettled && dev !== null) {
+          this._unterminatedDevices.delete(dev);
         }
       };
       readPromise.then(
@@ -634,7 +634,9 @@ export class UsbTransport {
         if (timedOut && !readSettled) {
           const terminateTimeoutMs = this._terminateTimeoutMs ?? 500;
           const terminateTask = (async () => {
-            this._unterminatedDevice = dev;
+            if (dev !== null) {
+              this._unterminatedDevices.add(dev);
+            }
             const waitTasks = [readPromise.catch(() => {})];
             if (dev?.opened) {
               closeSettled = false;

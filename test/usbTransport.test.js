@@ -78,7 +78,7 @@ test('receiveBulkMlxMessage keeps device quarantined when read settles first and
   // Even though transferIn settled during close(), close() is still pending,
   // so the device must remain detached and quarantined against reuse.
   assert.equal(transport.device, null);
-  assert.equal(transport._unterminatedDevice, dev);
+  assert.equal(transport._unterminatedDevices.has(dev), true);
 
   transport.setDevice(dev);
   await assert.rejects(
@@ -89,7 +89,90 @@ test('receiveBulkMlxMessage keeps device quarantined when read settles first and
   // Once close() finally settles, the quarantine is lifted and the device can be reconnected.
   resolveClose();
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(transport._unterminatedDevice, null);
+  assert.equal(transport._unterminatedDevices.has(dev), false);
+  await transport.connect();
+  assert.equal(transport.isConnected(), true);
+});
+
+test('receiveBulkMlxMessage tracks quarantine per device across multiple devices', async () => {
+  let rejectTransferA;
+  let resolveCloseA;
+  let rejectTransferB;
+  let resolveCloseB;
+
+  const devA = createMockDevice({
+    onTransferIn: () => new Promise((_resolve, reject) => {
+      rejectTransferA = reject;
+    }),
+    onClose: (device) => new Promise((resolve) => {
+      setTimeout(() => {
+        rejectTransferA(new Error('Transfer A aborted'));
+      }, 5);
+      resolveCloseA = () => {
+        device.opened = false;
+        resolve();
+      };
+    })
+  });
+
+  const devB = createMockDevice({
+    onTransferIn: () => new Promise((_resolve, reject) => {
+      rejectTransferB = reject;
+    }),
+    onClose: (device) => new Promise((resolve) => {
+      setTimeout(() => {
+        rejectTransferB(new Error('Transfer B aborted'));
+      }, 5);
+      resolveCloseB = () => {
+        device.opened = false;
+        resolve();
+      };
+    })
+  });
+
+  const transport = new UsbTransport();
+  transport._terminateTimeoutMs = 25;
+
+  // Device A times out and close() remains pending
+  transport.setDevice(devA);
+  transport.detectVendorEndpoints();
+  await assert.rejects(
+    () => transport.receiveBulkMlxMessage(0x3400, 15),
+    /No valid response received before timeout/
+  );
+  assert.equal(transport._unterminatedDevices.has(devA), true);
+
+  // Device B also times out and close() remains pending
+  transport.setDevice(devB);
+  transport.detectVendorEndpoints();
+  await assert.rejects(
+    () => transport.receiveBulkMlxMessage(0x3400, 15),
+    /No valid response received before timeout/
+  );
+  assert.equal(transport._unterminatedDevices.has(devA), true);
+  assert.equal(transport._unterminatedDevices.has(devB), true);
+
+  // Selecting Device A again must still be blocked while Device A's close() is pending
+  transport.setDevice(devA);
+  await assert.rejects(
+    () => transport.connect(),
+    /USB device has an unterminated transfer and cannot be reused/
+  );
+
+  // Resolving Device B's close() only unquarantines B, not A
+  resolveCloseB();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(transport._unterminatedDevices.has(devB), false);
+  assert.equal(transport._unterminatedDevices.has(devA), true);
+  await assert.rejects(
+    () => transport.connect(),
+    /USB device has an unterminated transfer and cannot be reused/
+  );
+
+  // Resolving Device A's close() unquarantines A
+  resolveCloseA();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(transport._unterminatedDevices.has(devA), false);
   await transport.connect();
   assert.equal(transport.isConnected(), true);
 });
