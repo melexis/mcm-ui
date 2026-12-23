@@ -155,6 +155,8 @@ export class UsbTransport {
 
     this._connecting = null;
     this._connectingDevice = null;
+    this._terminatingRead = null;
+    this._unterminatedDevice = null;
     this._onDisconnect = this._onDisconnect.bind(this);
     navigator.usb.addEventListener('disconnect', this._onDisconnect);
   }
@@ -164,6 +166,9 @@ export class UsbTransport {
    * Called by the browser when a USBDevice is physically detached.
    */
   _onDisconnect (event) {
+    if (this._unterminatedDevice && this._unterminatedDevice === event.device) {
+      this._unterminatedDevice = null;
+    }
     if (this.state._device && this.state._device === event.device) {
       this.state._device = null;
     }
@@ -193,6 +198,9 @@ export class UsbTransport {
 
   /** Inject a USBDevice object. */
   setDevice (device) {
+    if (this.state.bootloaderBusy) {
+      throw new Error('Cannot change device while a bootloader operation is in progress');
+    }
     this.state._device = device;
   }
 
@@ -230,8 +238,14 @@ export class UsbTransport {
    * @throws {Error} If no device is selected or connection fails.
    */
   async connect () {
+    if (this._terminatingRead) {
+      await this._terminatingRead;
+    }
     if (this.state._device === null) {
       throw new Error('no device selected yet');
+    }
+    if (this._unterminatedDevice && this.state._device === this._unterminatedDevice) {
+      throw new Error('USB device has an unterminated transfer and cannot be reused');
     }
     const device = this.state._device;
     // concurrent callers for the same device share one attempt; a second open()
@@ -579,31 +593,78 @@ export class UsbTransport {
         throw new Error('No valid response received before timeout');
       }
 
+      const readPromise = this.vendorTransferIn();
+      const dev = this.state._device;
+      let readSettled = false;
+      readPromise.then(
+        () => {
+          readSettled = true;
+          if (this._unterminatedDevice === dev) {
+            this._unterminatedDevice = null;
+          }
+        },
+        () => {
+          readSettled = true;
+          if (this._unterminatedDevice === dev) {
+            this._unterminatedDevice = null;
+          }
+        }
+      );
+
+      let timedOut = false;
       let timeoutId = null;
-      const chunk = await Promise.race([
-        this.vendorTransferIn(),
-        new Promise((_resolve, reject) => {
-          timeoutId = setTimeout(async () => {
-            const dev = this.state._device;
-            const epIn = this.state.vendorInEndpoint?.endpointNumber;
-            try {
-              if (dev?.opened && epIn !== undefined && epIn !== null) {
-                await dev.clearHalt('in', epIn);
+      const timeoutPromise = new Promise((_resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('No valid response received before timeout'));
+        }, remainingMs);
+      });
+
+      let chunk;
+      try {
+        chunk = await Promise.race([readPromise, timeoutPromise]);
+      } catch (err) {
+        if (timedOut && !readSettled) {
+          const TERMINATE_TIMEOUT_MS = 500;
+          const terminateTask = (async () => {
+            if (dev?.opened) {
+              try {
+                await Promise.race([
+                  dev.close(),
+                  new Promise((resolve) => setTimeout(resolve, TERMINATE_TIMEOUT_MS))
+                ]);
+              } catch {}
+            }
+            if (!readSettled) {
+              await Promise.race([
+                readPromise.catch(() => {}),
+                new Promise((resolve) => setTimeout(resolve, TERMINATE_TIMEOUT_MS))
+              ]);
+            }
+            this.state.vendorInterfaceNumber = null;
+            this.state.vendorInEndpoint = null;
+            this.state.vendorInPacketSize = null;
+            this.state.vendorOutEndpoint = null;
+            if (!readSettled) {
+              this._unterminatedDevice = dev;
+              if (this.state._device === dev) {
+                this.state._device = null;
               }
-            } catch {}
-            try {
-              if (dev?.opened) {
-                await dev.close();
-              }
-            } catch {}
-            reject(new Error('No valid response received before timeout'));
-          }, remainingMs);
-        })
-      ]).finally(() => {
+            }
+          })();
+          this._terminatingRead = terminateTask.finally(() => {
+            if (this._terminatingRead === terminateTask) {
+              this._terminatingRead = null;
+            }
+          });
+          await this._terminatingRead;
+        }
+        throw err;
+      } finally {
         if (timeoutId !== null) {
           clearTimeout(timeoutId);
         }
-      });
+      }
 
       message = concatUint8Arrays(message, chunk);
 

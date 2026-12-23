@@ -22,21 +22,38 @@ export async function hexfileTransfer (master, hexfile, slot = 1) {
     }
   };
 
+  let transferEnabled = false;
+  let actionError = null;
+  let cleanupError = null;
   try {
     master.mode = MasterMode.HEXTRANSFER;
 
     // enable bootloader transfer hex mode
     await master.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_DO_TRANSFER, slot);
+    transferEnabled = true;
 
     // send hexfile
     await master.vendorTransferOut(hexfile);
 
     // disable bootloader transfer hex mode
     await master.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_DO_TRANSFER, 0);
+    transferEnabled = false;
 
     // wait for processing done
     await waitForDone();
+  } catch (err) {
+    actionError = err;
   } finally {
+    if (transferEnabled) {
+      try {
+        await master.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_DO_TRANSFER, 0);
+      } catch (err) {
+        cleanupError = err;
+      }
+    }
     master.mode = MasterMode.NONE;
+  }
+  if (actionError || cleanupError) {
+    throw actionError || cleanupError;
   }
 }

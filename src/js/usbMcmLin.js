@@ -150,6 +150,16 @@ export class McmLin extends McmGeneric {
     }
 
     const hasKey = flashKeys.some((k) => k !== 0);
+    const targetDevice = this.transport.device;
+    if (targetDevice === null) {
+      throw new Error('no device selected yet');
+    }
+
+    const ensureSameDevice = () => {
+      if (this.transport.device !== targetDevice) {
+        throw new Error('Selected device changed during bootloader operation');
+      }
+    };
 
     this.transport.state.bootloaderBusy = true;
     try {
@@ -158,8 +168,10 @@ export class McmLin extends McmGeneric {
       }
 
       // transfer hex file(s)
+      ensureSameDevice();
       await this.transport.doHexfileTransfer(hexfile, 1);
       if (loaderfile !== null) {
+        ensureSameDevice();
         await this.transport.doHexfileTransfer(loaderfile, 2);
       }
 
@@ -179,13 +191,17 @@ export class McmLin extends McmGeneric {
 
       let actionError = null;
       let cleanupError = null;
+      let btlModeEnabled = false;
       try {
+        ensureSameDevice();
         this.transport.mode = MasterMode.BOOTLOADER;
 
         // enable lin btl command mode
         await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 1);
+        btlModeEnabled = true;
 
         // do bootloading action
+        ensureSameDevice();
         await this.transport.sendBulkMlxMessageAndWaitResponse(
           mcmMlxMessageId.LIN_DO_BTL_ACTION,
           payload,
@@ -195,16 +211,23 @@ export class McmLin extends McmGeneric {
         actionError = err;
       } finally {
         try {
-          // disable lin btl command mode
-          await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 0);
+          if (btlModeEnabled && this.transport.device === targetDevice) {
+            // disable lin btl command mode
+            await this.transport.vendorControlTransferOut(mcmVendorRequest.BOOTLOADER_LIN, 0);
+          }
         } catch (err) {
           cleanupError = err;
         } finally {
           this.transport.mode = MasterMode.NONE;
         }
       }
-      if (actionError || cleanupError) {
-        throw actionError || cleanupError;
+      if (actionError) {
+        throw actionError;
+      }
+      if (cleanupError) {
+        throw new Error(
+          `${operation} ${memory} completed on device, but failed to exit bootloader mode: ${cleanupError.message}`
+        );
       }
     } finally {
       this.transport.state.bootloaderBusy = false;
